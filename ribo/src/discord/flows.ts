@@ -11,6 +11,7 @@ import {
   type ChatInputCommandInteraction,
   type MessageActionRowComponentBuilder,
   type ModalSubmitInteraction,
+  type StringSelectMenuInteraction,
 } from 'discord.js'
 import { audit } from '../core/audit.js'
 import { getConfig } from '../core/config.js'
@@ -83,7 +84,7 @@ export function prefillFromRow(fields: FormField[], row: Record<string, unknown>
 
 /** Open the first form page for a brand-new entry. */
 export async function openCreateModal(
-  i: ChatInputCommandInteraction | ButtonInteraction,
+  i: ChatInputCommandInteraction | ButtonInteraction | StringSelectMenuInteraction,
   table: ContentTable,
   meta: Record<string, unknown> = {},
 ): Promise<void> {
@@ -96,7 +97,7 @@ export async function openCreateModal(
 
 /** Open the first form page pre-filled with today's values. */
 export async function openEditModal(
-  i: ChatInputCommandInteraction,
+  i: ChatInputCommandInteraction | StringSelectMenuInteraction,
   table: ContentTable,
   row: Record<string, unknown>,
   meta: Record<string, unknown> = {},

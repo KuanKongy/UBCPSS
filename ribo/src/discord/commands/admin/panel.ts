@@ -10,14 +10,13 @@ import { encodeId } from '../../customId.js'
 import type { CommandModule } from '../../router.js'
 
 const WELCOME = [
-  'Ribo turns your requests into changes on **ubcpss.ca**. Everything here is private: replies are visible only to you, so the channel stays clean.',
+  "I'm Ribo. I keep **ubcpss.ca** up to date: member profiles, events, photo albums and more.",
   '',
-  '**How it works**',
-  '1. Pick a button below, or type a `/request-…` command.',
-  '2. Fill the pop-up form and press **Submit request**.',
-  '3. A reviewer approves it and the change goes live. You get a DM at every step.',
+  'Start with your own profile. Add your photo, email and LinkedIn so people can actually reach you. Professors and collaborators do check the team page, and a profile they can contact beats a name they cannot.',
   '',
-  '_Lost? `/help` lists everything you can run, and `/help command:` explains one command in full._',
+  'Everything you send me is private. Only you see my replies, and only reviewers see your requests. Do not be shy.',
+  '',
+  'Pick a button below and fill the short form. A reviewer approves it, the site updates, and I DM you at every step. Run `/help` any time to see everything I can do.',
 ].join('\n')
 
 /** Posts the ElevenLabs-style welcome card into the channel it is run in. */
@@ -29,12 +28,12 @@ const command: CommandModule = {
   async run(i) {
     const embed = new EmbedBuilder()
       .setColor(0x0d9488)
-      .setTitle('👋 Website requests start here')
+      .setTitle('👋 Time to set up your presence on ubcpss.ca')
       .setDescription(WELCOME)
       .setFooter({ text: 'Ribo 🧬 — UBCPSS website assistant' })
     const buttons = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+      new ButtonBuilder().setCustomId(encodeId('pn', 'm')).setStyle(ButtonStyle.Primary).setEmoji('👤').setLabel('Set up my profile'),
       new ButtonBuilder().setCustomId(encodeId('pn', 'e')).setStyle(ButtonStyle.Primary).setEmoji('📅').setLabel('Add an event'),
-      new ButtonBuilder().setCustomId(encodeId('pn', 'm')).setStyle(ButtonStyle.Primary).setEmoji('👤').setLabel('Update a member'),
       new ButtonBuilder().setCustomId(encodeId('pn', 's')).setStyle(ButtonStyle.Secondary).setEmoji('💡').setLabel('Suggest something'),
       new ButtonBuilder().setCustomId(encodeId('pn', 'h')).setStyle(ButtonStyle.Secondary).setEmoji('❓').setLabel('What can I do?'),
     )
