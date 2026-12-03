@@ -95,7 +95,7 @@ In Discord:
 ## 7. Deploy on Railway
 
 1. railway.app → **New Project → Deploy from GitHub repo** → pick this repo.
-2. Service → **Settings**: set **Root Directory** to `ribo`, build `npm ci && npm run build`, start `npm start` (Railway's Node defaults usually detect this), and **Health check path** `/healthz`.
+2. Service → **Settings**: set **Root Directory** to `ribo`. Everything else is automatic — build and start commands are detected from package.json, and the health check comes from `ribo/railway.json`.
 3. Service → **Variables**: add the same six vars from step 5, pasting the values yourself. `PORT` is injected by Railway automatically.
 4. Deploy. Logs should end with `ribo is up 🧬`.
 5. Stop your local `npm run dev` so only one instance is running — two instances would double-handle interactions.
