@@ -82,6 +82,25 @@ describe('submit → approve → publish', () => {
     expect(db.table('team_members')[0]).toMatchObject({ name: 'Someone', role: 'Co-President', email: 'a@b.ca' })
   })
 
+  it('adds an email to a member who has none, exactly like the modal flow', async () => {
+    db.table('team_members').push({ id: 'm9', name: 'Jon Doe', initials: 'JD', role: 'Events', role_group: 'Events Committee', email: null, linkedin_url: null, sort_order: 3 })
+    const { SCHEMAS } = await import('../../src/core/validation/index.js')
+    const schema = SCHEMAS.team_members
+    const current = db.table('team_members')[0]
+    // What the prefilled modal returns when the user only types an email
+    const input = { name: 'Jon Doe', role: 'Events', role_group: 'Events Committee', email: 'jon@ubcpss.ca', linkedin_url: '' }
+    const fields = schema.parse(input, 'update')
+    for (const key of Object.keys(fields)) {
+      if (key in current && JSON.stringify(fields[key]) === JSON.stringify(current[key])) delete fields[key]
+    }
+    expect(fields).toEqual({ email: 'jon@ubcpss.ca' }) // minimization keeps only the change
+    const req = await submitted('update', 'team_members', { fields }, 'm9')
+    await setStatus(req.id, 'pending', 'approved')
+    const result = await publishRequest((await getRequest(req.id))!, 'admin-1')
+    expect(result.ok).toBe(true)
+    expect(db.table('team_members')[0]).toMatchObject({ name: 'Jon Doe', email: 'jon@ubcpss.ca' })
+  })
+
   it('set_current moves the banner atomically', async () => {
     db.table('events').push(
       { id: 'e1', name: 'Old', is_current: true, sort_order: 1 },
