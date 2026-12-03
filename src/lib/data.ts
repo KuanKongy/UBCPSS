@@ -76,7 +76,7 @@ export const TRUST_POINTS: string[] = [
 export const EVENTS: PastEvent[] = [
   {
     month: 'MAR', day: '20', year: '2026',
-    tag: 'Speaker Panel', tagColor: 'gold',
+    tag: 'Professor Panel', tagColor: 'gold',
     name: 'Researcher Speaker Panel — Dr. Joy Richman',
     instagram: igPost('DWALWo5Ad5E'),
     department: 'Faculty of Dentistry (Oral Health Sciences), UBC',
@@ -86,7 +86,7 @@ export const EVENTS: PastEvent[] = [
   },
   {
     month: 'JAN', day: '30', year: '2026',
-    tag: 'Professor Spotlight', tagColor: 'teal',
+    tag: 'Professor Panel', tagColor: 'teal',
     name: 'Prof Panel — Dr. Alice Mui',
     instagram: igPost('DUB1syfEhFm'),
     department: 'Department of Biochemistry & Molecular Biology, UBC',
@@ -95,7 +95,7 @@ export const EVENTS: PastEvent[] = [
   },
   {
     month: 'DEC', day: '5', year: '2025',
-    tag: 'Professor Spotlight', tagColor: 'teal',
+    tag: 'Professor Panel', tagColor: 'teal',
     name: 'Prof Panel — Dr. Kayla King',
     instagram: igPost('DRnUhafkn71'),
     department: 'Department of Zoology, UBC',
@@ -104,7 +104,7 @@ export const EVENTS: PastEvent[] = [
   },
   {
     month: 'NOV', day: '21', year: '2025',
-    tag: 'Professor Spotlight', tagColor: 'teal',
+    tag: 'Professor Panel', tagColor: 'teal',
     name: 'Prof Panel — Dr. Kevin Wei',
     // Recap post with the photos; the Nov 14 announcement was DRD0TZSCSrz
     instagram: igPost('DRnXvIxEuRd'),
@@ -116,7 +116,7 @@ export const EVENTS: PastEvent[] = [
     // Announced on Instagram 2025-03-01 for "March 6th" — the event was 2025,
     // not 2026 as previously listed here.
     month: 'MAR', day: '6', year: '2025',
-    tag: 'Professor Spotlight', tagColor: 'teal',
+    tag: 'Professor Panel', tagColor: 'teal',
     name: 'The Ultimate Professor Panel Night',
     instagram: igPost('DGrCU37Shda'),
     speakers: ['Dr. Leluo Guan', 'Dr. Thibault Mayor', 'Dr. Amrit Singh'],

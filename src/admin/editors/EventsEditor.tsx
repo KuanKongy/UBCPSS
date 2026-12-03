@@ -68,7 +68,7 @@ function EventForm({ editing, onSave, onCancel }: {
         <Field label="Month" hint="Three letters, e.g. MAR"><input required maxLength={3} {...text('month')} /></Field>
         <Field label="Day"><input required {...text('day')} /></Field>
         <Field label="Year"><input required {...text('year')} /></Field>
-        <Field label="Tag" hint="e.g. Professor Spotlight"><input required {...text('tag')} /></Field>
+        <Field label="Tag" hint="e.g. Professor Panel"><input required {...text('tag')} /></Field>
         <Field label="Tag color">
           <select {...text('tag_color')}>
             <option value="blue">blue</option>
