@@ -50,15 +50,18 @@ function roleIdsOf(member: unknown): string[] {
 }
 
 async function tierFor(i: Interaction, config: BotConfig): Promise<Tier | null> {
+  // Every member implicitly has the @everyone role (its id = the guild id),
+  // but the raw interaction payload omits it, so add it back: this lets
+  // /admin-roles map @everyone to a tier (e.g. everyone may submit).
   if (i.guildId) {
     if (i.guildId !== env.DISCORD_GUILD_ID) return null
-    return resolveTier(i.user.id, roleIdsOf(i.member), config.roles)
+    return resolveTier(i.user.id, [...roleIdsOf(i.member), i.guildId], config.roles)
   }
   // DM (e.g. a Resubmit button): the sender must still be in the club guild.
   try {
     const guild = await i.client.guilds.fetch(env.DISCORD_GUILD_ID)
     const member = await guild.members.fetch(i.user.id)
-    return resolveTier(i.user.id, [...member.roles.cache.keys()], config.roles)
+    return resolveTier(i.user.id, [...member.roles.cache.keys(), guild.id], config.roles)
   } catch {
     return null
   }
