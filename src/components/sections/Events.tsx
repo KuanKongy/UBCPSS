@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import BlobLayer from '@/components/shared/BlobLayer'
 import SciDoodles from '@/components/shared/SciDoodles'
 import ScrollReveal from '@/components/shared/ScrollReveal'
 import WaveTransition from '@/components/shared/WaveTransition'
+import { chunk, PagedFade, PagerControls } from '@/components/shared/Pager'
 import { InstagramIcon } from '@/components/icons'
 import { useCurrentEvent, useEvents, useLinks, usePartners } from '@/lib/cms/content'
-import type { CurrentEvent } from '@/lib/types'
+import type { CurrentEvent, PastEvent } from '@/lib/types'
 
 const tagColors = {
   blue: 'bg-pss-500/10 text-pss-600',
@@ -24,6 +25,24 @@ const inlineLink =
 
 // 'MAR' → 'Mar', for the banner's prose date
 const monthLabel = (m: string) => m.charAt(0).toUpperCase() + m.slice(1).toLowerCase()
+
+const PER_PAGE = 6
+
+const MONTHS: Record<string, number> = {
+  JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5,
+  JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11,
+}
+
+// Newest-first by the event's real date, so rows added later (the dashboard
+// and Ribo both append) still land in the right place. Unparseable dates sink
+// to the end; equal dates keep their stored (sort_order) order.
+const eventTime = (ev: PastEvent) => {
+  const month = MONTHS[ev.month.slice(0, 3).toUpperCase()]
+  const time = month === undefined
+    ? NaN
+    : new Date(Number(ev.year), month, Number(ev.day) || 1).getTime()
+  return Number.isNaN(time) ? -Infinity : time
+}
 
 /** The admin-flagged upcoming event, in the same card chrome as the static box */
 function CurrentEventBanner({ event }: { event: CurrentEvent }) {
@@ -83,15 +102,114 @@ function CurrentEventBanner({ event }: { event: CurrentEvent }) {
   )
 }
 
-export default function Events() {
-  const [expanded, setExpanded] = useState(false)
-  const events = useEvents()
-  const current = useCurrentEvent()
+/** One past-event row. `active` gates focusability while its page is hidden. */
+function EventRow({ ev, active }: { ev: PastEvent; active: boolean }) {
   const links = useLinks()
   const partners = usePartners()
   // CMS partner logos first, then the built-in marks for the original names
   const collabLogo = (name: string) =>
     partners.find((p) => p.name === name)?.logo ?? COLLAB_LOGOS[name]
+  return (
+    <div
+      className="group relative grid grid-cols-1 gap-2 md:grid-cols-[80px_1fr_auto] md:gap-7 md:items-center
+                 bg-white rounded-[22px] px-5 py-5 md:px-7
+                 border border-pss-300/70 shadow-[0_2px_12px_rgba(74,122,155,.08)]
+                 hover:translate-x-1.5 hover:border-teal/60 hover:shadow-[0_8px_32px_rgba(74,122,155,.12)]
+                 focus-within:border-teal/60 focus-within:shadow-[0_8px_32px_rgba(74,122,155,.12)]
+                 transition-all duration-200"
+    >
+      {/* Date: a compact inline row on mobile, a rail from md up */}
+      <div className="flex items-baseline gap-1.5 md:block md:text-center">
+        <div className="text-[11px] font-extrabold tracking-[0.1em] uppercase text-pss-600 md:order-1">
+          {ev.month}
+        </div>
+        <div
+          className="font-syne font-bold text-pss-700 leading-none text-[22px] md:text-[38px] md:order-2"
+        >
+          {ev.day}
+        </div>
+        <div className="text-[11px] text-pss-600 md:mt-0.5 md:order-3">{ev.year}</div>
+      </div>
+
+      {/* Info column */}
+      <div>
+        {/* Tag + partner badge share a wrapping row, so on phones the badge
+            drops under the tag flush-left instead of hanging off an inline margin */}
+        <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+        <span
+          className={`inline-flex items-center text-[11px] font-bold tracking-[0.07em] uppercase
+                      rounded-full px-2.5 py-0.5 ${tagColors[ev.tagColor]}`}
+        >
+          {ev.tag}
+        </span>
+        {ev.collab && (
+          <span
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.07em] uppercase
+                       rounded-full pl-2.5 pr-4 py-0.5 bg-gold/20 text-pss-600 whitespace-nowrap w-max"
+          >
+            {collabLogo(ev.collab) && (
+              <img
+                src={collabLogo(ev.collab)}
+                alt=""
+                aria-hidden="true"
+                className="max-h-3.5 max-w-[24px] h-auto w-auto"
+              />
+            )}
+            with {ev.collab}
+          </span>
+        )}
+        </div>
+        <h3 className="text-[17px] font-bold text-pss-700 mb-1">{ev.name}</h3>
+        <div className="text-[13px] text-pss-600">
+          {[
+            ev.speakerTitle && ev.department
+              ? `${ev.speakerTitle}, ${ev.department}`
+              : ev.speakerTitle || ev.department,
+            ev.speakers?.join(', '),
+            ev.location,
+            ev.time,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+      </div>
+
+      {/* Instagram link. The ::after overlay stretches it over the whole
+          card, so the hover slide finally leads somewhere while the
+          accessible name stays short. */}
+      <a
+        href={ev.instagram ?? links.instagram}
+        target="_blank"
+        rel="noopener noreferrer"
+        tabIndex={active ? undefined : -1}
+        aria-label={ev.instagram ? `View ${ev.name} on Instagram` : 'See more from PSS on Instagram'}
+        className="focus-ring mt-1 md:mt-0 justify-self-start md:justify-self-end inline-flex items-center gap-1.5
+                   rounded-full border-2 border-pss-400 bg-white/70 px-4 py-1.5 text-[12px] font-bold text-pss-700
+                   whitespace-nowrap transition-colors group-hover:bg-pss-100 group-hover:border-pss-500
+                   after:absolute after:inset-0 after:content-['']"
+      >
+        <InstagramIcon size={13} />
+        {ev.instagram ? 'View on Instagram' : 'More on Instagram'}
+        <span
+          aria-hidden="true"
+          className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-px"
+        >
+          ↗
+        </span>
+      </a>
+    </div>
+  )
+}
+
+export default function Events() {
+  const [page, setPage] = useState(0)
+  const events = useEvents()
+  const current = useCurrentEvent()
+  const links = useLinks()
+  const sorted = useMemo(() => [...events].sort((a, b) => eventTime(b) - eventTime(a)), [events])
+  const PAGES = useMemo(() => chunk(sorted, PER_PAGE), [sorted])
+  // Stays in range if the list shrinks after a CMS refetch
+  const safePage = Math.min(page, Math.max(0, PAGES.length - 1))
   return (
     <section id="events" className="grain pt-16 pb-[92px] md:pb-[116px]" style={{ background: '#F4F8FC' }}>
       <BlobLayer variant="events" />
@@ -151,120 +269,26 @@ export default function Events() {
           )}
         </ScrollReveal>
 
-        {/* Event list: first three; the rest behind the expander */}
-        <div className="flex flex-col gap-3.5">
-          {(expanded ? events : events.slice(0, 3)).map((ev, i) => (
-            <ScrollReveal key={`${ev.year}-${ev.month}-${ev.day}`} delay={0.1 * (i + 1)}>
-              <div
-                className="group relative grid grid-cols-1 gap-2 md:grid-cols-[80px_1fr_auto] md:gap-7 md:items-center
-                           bg-white rounded-[22px] px-5 py-5 md:px-7
-                           border border-pss-300/70 shadow-[0_2px_12px_rgba(74,122,155,.08)]
-                           hover:translate-x-1.5 hover:border-teal/60 hover:shadow-[0_8px_32px_rgba(74,122,155,.12)]
-                           focus-within:border-teal/60 focus-within:shadow-[0_8px_32px_rgba(74,122,155,.12)]
-                           transition-all duration-200"
-              >
-                {/* Date: a compact inline row on mobile, a rail from md up */}
-                <div className="flex items-baseline gap-1.5 md:block md:text-center">
-                  <div className="text-[11px] font-extrabold tracking-[0.1em] uppercase text-pss-600 md:order-1">
-                    {ev.month}
-                  </div>
-                  <div
-                    className="font-syne font-bold text-pss-700 leading-none text-[22px] md:text-[38px] md:order-2"
-                  >
-                    {ev.day}
-                  </div>
-                  <div className="text-[11px] text-pss-600 md:mt-0.5 md:order-3">{ev.year}</div>
-                </div>
-
-                {/* Info column */}
-                <div>
-                  {/* Tag + partner badge share a wrapping row, so on phones the badge
-                      drops under the tag flush-left instead of hanging off an inline margin */}
-                  <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                  <span
-                    className={`inline-flex items-center text-[11px] font-bold tracking-[0.07em] uppercase
-                                rounded-full px-2.5 py-0.5 ${tagColors[ev.tagColor]}`}
-                  >
-                    {ev.tag}
-                  </span>
-                  {ev.collab && (
-                    <span
-                      className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.07em] uppercase
-                                 rounded-full pl-2.5 pr-4 py-0.5 bg-gold/20 text-pss-600 whitespace-nowrap w-max"
-                    >
-                      {collabLogo(ev.collab) && (
-                        <img
-                          src={collabLogo(ev.collab)}
-                          alt=""
-                          aria-hidden="true"
-                          className="max-h-3.5 max-w-[24px] h-auto w-auto"
-                        />
-                      )}
-                      with {ev.collab}
-                    </span>
-                  )}
-                  </div>
-                  <h3 className="text-[17px] font-bold text-pss-700 mb-1">{ev.name}</h3>
-                  <div className="text-[13px] text-pss-600">
-                    {[
-                      ev.speakerTitle && ev.department
-                        ? `${ev.speakerTitle}, ${ev.department}`
-                        : ev.speakerTitle || ev.department,
-                      ev.speakers?.join(', '),
-                      ev.location,
-                      ev.time,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </div>
-                </div>
-
-                {/* Instagram link. The ::after overlay stretches it over the whole
-                    card, so the hover slide finally leads somewhere while the
-                    accessible name stays short. */}
-                <a
-                  href={ev.instagram ?? links.instagram}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={ev.instagram ? `View ${ev.name} on Instagram` : 'See more from PSS on Instagram'}
-                  className="focus-ring mt-1 md:mt-0 justify-self-start md:justify-self-end inline-flex items-center gap-1.5
-                             rounded-full border-2 border-pss-400 bg-white/70 px-4 py-1.5 text-[12px] font-bold text-pss-700
-                             whitespace-nowrap transition-colors group-hover:bg-pss-100 group-hover:border-pss-500
-                             after:absolute after:inset-0 after:content-['']"
-                >
-                  <InstagramIcon size={13} />
-                  {ev.instagram ? 'View on Instagram' : 'More on Instagram'}
-                  <span
-                    aria-hidden="true"
-                    className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-px"
-                  >
-                    ↗
-                  </span>
-                </a>
+        {/* Event list: newest first, six per page */}
+        <ScrollReveal delay={0.1}>
+          <PagedFade
+            pages={PAGES.map((pageEvents, i) => (
+              <div key={i} className="flex flex-col gap-3.5">
+                {pageEvents.map((ev) => (
+                  <EventRow
+                    key={`${ev.year}-${ev.month}-${ev.day}-${ev.name}`}
+                    ev={ev}
+                    active={i === safePage}
+                  />
+                ))}
               </div>
-            </ScrollReveal>
-          ))}
-        </div>
-
-        {events.length > 3 && (
-          <div className="mt-6 text-center">
-            <button
-              type="button"
-              onClick={() => setExpanded((e) => !e)}
-              className="focus-ring inline-flex items-center gap-2 rounded-full border-2 border-pss-400 bg-white/70
-                         px-6 py-2.5 text-[13px] font-bold text-pss-700 transition-all duration-200
-                         hover:bg-white hover:-translate-y-0.5 active:scale-95"
-            >
-              {expanded ? 'Show fewer events' : `Show all ${events.length} events`}
-              <span
-                aria-hidden="true"
-                className={`transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`}
-              >
-                ↓
-              </span>
-            </button>
-          </div>
-        )}
+            ))}
+            page={safePage}
+            onPage={setPage}
+            ariaLabel="Past events"
+          />
+          <PagerControls page={safePage} total={PAGES.length} onPage={setPage} label="events" />
+        </ScrollReveal>
       </div>
 
       <WaveTransition fillColor="#4A7A9B" />
