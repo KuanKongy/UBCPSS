@@ -24,7 +24,8 @@ export const requestEvent: CommandModule = {
     )
     .addStringOption((o) => o.setName('event').setDescription('Which event (for everything but add)').setAutocomplete(true))
     .addBooleanOption((o) => o.setName('current').setDescription('Adding: should this become the current event?'))
-    .addIntegerOption((o) => o.setName('position').setDescription('New position, 1 = first (for reorder)').setMinValue(1)),
+    .addIntegerOption((o) => o.setName('position').setDescription('New position, 1 = first (for reorder)').setMinValue(1))
+    .addStringOption((o) => o.setName('hint').setDescription('Just press Enter — date, name, speakers & the rest are filled in the form that pops up')),
   minTier: 'submitter',
   async run(i, ctx) {
     const action = i.options.getString('action', true)

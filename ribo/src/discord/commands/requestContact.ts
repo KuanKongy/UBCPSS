@@ -9,7 +9,8 @@ export const requestContact: CommandModule = {
     .setDescription('Request a change to the club email, signup link, or any site button/URL')
     .addStringOption((o) =>
       o.setName('link').setDescription('Which link or contact to change').setRequired(true).setAutocomplete(true),
-    ),
+    )
+    .addStringOption((o) => o.setName('hint').setDescription('Just press Enter — the label and URL are edited in the form that pops up')),
   minTier: 'submitter',
   async run(i) {
     const id = i.options.getString('link', true)

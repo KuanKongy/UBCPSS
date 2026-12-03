@@ -41,6 +41,7 @@ export const requestGallery: CommandModule = {
     for (let n = 1; n <= MAX_ATTACH; n++) {
       b.addAttachmentOption((o) => o.setName(`photo${n}`).setDescription(`Photo ${n} to upload`))
     }
+    b.addStringOption((o) => o.setName('hint').setDescription('Just press Enter — captions and album details are edited on the panel that appears'))
     return b
   })(),
   minTier: 'submitter',

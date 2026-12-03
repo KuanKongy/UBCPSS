@@ -40,7 +40,8 @@ export const requestContent: CommandModule = {
     .addIntegerOption((o) => o.setName('position').setDescription('New position, 1 = first (for reorder)').setMinValue(1))
     .addAttachmentOption((o) =>
       o.setName('image').setDescription('Partner logo or testimonial photo (JPEG/PNG/WebP)'),
-    ),
+    )
+    .addStringOption((o) => o.setName('hint').setDescription("Just press Enter — the entry's fields are filled in the form that pops up")),
   minTier: 'submitter',
   async run(i, ctx) {
     const table = i.options.getString('type', true) as ContentTable
