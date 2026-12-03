@@ -45,15 +45,14 @@ export default function Hero() {
               className="font-syne font-bold text-pss-700 leading-[1.0] tracking-[-0.02em] mb-5"
               style={{ fontSize: 'clamp(36px, 4.8vw, 56px)' }}
             >
-              Finding<br />
-              research<br />
-              shouldn't be<br />
-              <em className="not-italic bg-gradient-to-r from-pss-600 via-[#3E8E9A] to-teal bg-clip-text text-transparent">daunting.</em>
+              Find your place<br />
+              in UBC<br />
+              research.
             </h1>
 
             <p className="text-[17px] leading-[1.7] text-pss-600 max-w-[480px] mb-8">
-              We help UBC students find research opportunities, connect with professors, and
-              build the skills to get their first research position.
+              We help UBC students discover research opportunities, connect with professors
+              and research teams, and explore the fields that interest them.
             </p>
 
             {/* CTAs */}
