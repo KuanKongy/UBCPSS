@@ -1,18 +1,10 @@
-import {
-  ActionRowBuilder,
-  MessageFlags,
-  StringSelectMenuBuilder,
-  type MessageActionRowComponentBuilder,
-} from 'discord.js'
+import { MessageFlags } from 'discord.js'
 import { overview } from '../commands/help.js'
+import { NEW_MEMBER, memberPickerReply } from '../commands/shared.js'
 import { suggestModal } from '../commands/suggest.js'
-import { encodeId } from '../customId.js'
 import { openCreateModal, openEditModal } from '../flows.js'
 import { fetchRow } from '../pickers.js'
-import { db, must } from '../../supabase/client.js'
 import type { ComponentRegistry } from '../router.js'
-
-const NEW_MEMBER = '__new'
 
 /** The welcome card's quick-start buttons (posted by /admin-panel). */
 export const panelComponents: ComponentRegistry = {
@@ -26,23 +18,7 @@ export const panelComponents: ComponentRegistry = {
   'pn:m': {
     minTier: 'submitter',
     async run(i) {
-      if (!i.isButton()) return
-      const rows = must(
-        await db.from('team_members').select('id, name, role').order('sort_order').limit(24),
-        'team list',
-      ) as { id: string; name: string; role: string }[]
-      const select = new StringSelectMenuBuilder()
-        .setCustomId(encodeId('pn', 'p'))
-        .setPlaceholder('Which one is you?')
-        .addOptions(
-          ...rows.map((r) => ({ label: r.name, description: r.role, value: r.id })),
-          { label: "I'm not on the list yet", description: 'Add yourself to the team page', value: NEW_MEMBER },
-        )
-      await i.reply({
-        content: 'Pick your profile and I open it pre-filled: change only what you want, like adding your email or LinkedIn.',
-        components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)],
-        flags: MessageFlags.Ephemeral,
-      })
+      if (i.isButton()) await memberPickerReply(i)
     },
   },
   'pn:p': {

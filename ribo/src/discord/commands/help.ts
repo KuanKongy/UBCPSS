@@ -82,7 +82,7 @@ export const GUIDES: Record<string, { tier: Tier; what: string; lines: string[] 
     what: 'Team members and execs: one command for both, including your own profile.',
     lines: [
       '`action:` **Add member** — form: name, role, team group, email, LinkedIn (all on page 1); initials on page 2, derived from the name if you leave them blank.',
-      '`action:` **Edit member** — pick the person in `member:`; the form comes prefilled. Email and LinkedIn are optional — leave a field empty to keep it empty.',
+      '`action:` **Edit member** — pick the person in `member:`, or leave it empty to choose from a "Which one is you?" list; the form comes prefilled. Email and LinkedIn are optional — leave a field empty to keep it empty.',
       '`photo:` — attach a square-ish photo with add or edit; Ribo crops and resizes it to the site format.',
       '`action:` **Move / Show / Hide** — reorder with `position:`, or toggle visibility.',
     ],

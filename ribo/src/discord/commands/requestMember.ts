@@ -2,7 +2,7 @@ import { SlashCommandBuilder } from 'discord.js'
 import { openCreateModal } from '../flows.js'
 import { autocompleteEntries } from '../pickers.js'
 import type { CommandModule } from '../router.js'
-import { runEntryAction } from './shared.js'
+import { memberPickerReply, runEntryAction } from './shared.js'
 
 export const requestMember: CommandModule = {
   data: new SlashCommandBuilder()
@@ -34,7 +34,13 @@ export const requestMember: CommandModule = {
       await openCreateModal(i, 'team_members', meta)
       return
     }
-    await runEntryAction(i, ctx, 'team_members', action, i.options.getString('member'), { meta })
+    const member = i.options.getString('member')
+    if (action === 'edit' && !member) {
+      // No member picked: offer the same guided "Which one is you?" list as the welcome card.
+      await memberPickerReply(i)
+      return
+    }
+    await runEntryAction(i, ctx, 'team_members', action, member, { meta })
   },
   async autocomplete(i) {
     await autocompleteEntries(i, 'team_members')

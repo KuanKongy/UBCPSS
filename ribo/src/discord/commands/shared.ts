@@ -1,10 +1,41 @@
-import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js'
+import {
+  ActionRowBuilder,
+  MessageFlags,
+  StringSelectMenuBuilder,
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+  type MessageActionRowComponentBuilder,
+} from 'discord.js'
 import { createRequest } from '../../core/requests.js'
 import { schemaFor } from '../../core/validation/index.js'
+import { db, must } from '../../supabase/client.js'
 import type { ContentTable } from '../../types.js'
+import { encodeId } from '../customId.js'
 import { draftPanel, openEditModal, submitImmediate } from '../flows.js'
 import { fetchRow, snapshotOf } from '../pickers.js'
 import type { Ctx } from '../router.js'
+
+export const NEW_MEMBER = '__new'
+
+/** "Which one is you?" — the guided profile picker, shared by the welcome card button and /request-member action:edit. */
+export async function memberPickerReply(i: ChatInputCommandInteraction | ButtonInteraction): Promise<void> {
+  const rows = must(
+    await db.from('team_members').select('id, name, role').order('sort_order').limit(24),
+    'team list',
+  ) as { id: string; name: string; role: string }[]
+  const select = new StringSelectMenuBuilder()
+    .setCustomId(encodeId('pn', 'p'))
+    .setPlaceholder('Which one is you?')
+    .addOptions(
+      ...rows.map((r) => ({ label: r.name, description: r.role, value: r.id })),
+      { label: "I'm not on the list yet", description: 'Add yourself to the team page', value: NEW_MEMBER },
+    )
+  await i.reply({
+    content: 'Pick your profile and I open it pre-filled: change only what you want, like adding your email or LinkedIn.',
+    components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)],
+    flags: MessageFlags.Ephemeral,
+  })
+}
 
 /** Delete flow shared by /request-delete and gallery photo deletion. */
 export async function startDeleteDraft(
