@@ -1,6 +1,6 @@
-import { MessageFlags, SlashCommandBuilder } from 'discord.js'
-import { openCreateModal, submitImmediate } from '../flows.js'
-import { autocompleteEntries, fetchRow } from '../pickers.js'
+import { SlashCommandBuilder } from 'discord.js'
+import { openCreateModal } from '../flows.js'
+import { autocompleteEntries } from '../pickers.js'
 import type { CommandModule } from '../router.js'
 import { runEntryAction } from './shared.js'
 
@@ -35,28 +35,6 @@ export const requestEvent: CommandModule = {
       return
     }
     const entryId = i.options.getString('event')
-    if (action === 'set-current') {
-      if (!entryId) {
-        await i.reply({ content: 'Pick the event in the `event` option.', flags: MessageFlags.Ephemeral })
-        return
-      }
-      const row = await fetchRow('events', entryId)
-      if (!row) {
-        await i.reply({ content: "I can't find that event anymore.", flags: MessageFlags.Ephemeral })
-        return
-      }
-      if (row.is_current === true) {
-        await i.reply({ content: `**${row.name}** is already the current event.`, flags: MessageFlags.Ephemeral })
-        return
-      }
-      await submitImmediate(i, ctx, {
-        kind: 'set_current',
-        table: 'events',
-        targetId: entryId,
-        payload: { meta: { label: `${row.name} (${row.month} ${row.day} ${row.year})` } },
-      })
-      return
-    }
     await runEntryAction(i, ctx, 'events', action, entryId)
   },
   async autocomplete(i) {

@@ -31,14 +31,19 @@ const command: CommandModule = {
       .setTitle('👋 Time to set up your presence on ubcpss.ca')
       .setDescription(WELCOME)
       .setFooter({ text: 'Ribo 🧬 — UBCPSS website assistant' })
-    const buttons = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+    const rowOne = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
       new ButtonBuilder().setCustomId(encodeId('pn', 'm')).setStyle(ButtonStyle.Primary).setEmoji('👤').setLabel('Set up my profile'),
-      new ButtonBuilder().setCustomId(encodeId('pn', 'e')).setStyle(ButtonStyle.Primary).setEmoji('📅').setLabel('Add an event'),
+      new ButtonBuilder().setCustomId(encodeId('pn', 'ev')).setStyle(ButtonStyle.Primary).setEmoji('📅').setLabel('Events'),
+      new ButtonBuilder().setCustomId(encodeId('pn', 'ct')).setStyle(ButtonStyle.Primary).setEmoji('📝').setLabel('Site content'),
+      new ButtonBuilder().setCustomId(encodeId('pn', 'ga')).setStyle(ButtonStyle.Primary).setEmoji('🖼️').setLabel('Gallery'),
+    )
+    const rowTwo = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
       new ButtonBuilder().setCustomId(encodeId('pn', 's')).setStyle(ButtonStyle.Secondary).setEmoji('💡').setLabel('Suggest something'),
+      new ButtonBuilder().setCustomId(encodeId('pn', 'r')).setStyle(ButtonStyle.Secondary).setEmoji('📨').setLabel('My requests'),
       new ButtonBuilder().setCustomId(encodeId('pn', 'h')).setStyle(ButtonStyle.Secondary).setEmoji('❓').setLabel('What can I do?'),
     )
     // A visible reply, not ephemeral: this card stays in the channel for everyone.
-    await i.reply({ embeds: [embed], components: [buttons] })
+    await i.reply({ embeds: [embed], components: [rowOne, rowTwo] })
   },
 }
 

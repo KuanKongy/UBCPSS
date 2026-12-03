@@ -5,6 +5,8 @@ import {
   type ButtonInteraction,
   type ChatInputCommandInteraction,
   type MessageActionRowComponentBuilder,
+  type ModalSubmitInteraction,
+  type StringSelectMenuInteraction,
 } from 'discord.js'
 import { createRequest } from '../../core/requests.js'
 import { schemaFor } from '../../core/validation/index.js'
@@ -37,9 +39,16 @@ export async function memberPickerReply(i: ChatInputCommandInteraction | ButtonI
   })
 }
 
-/** Delete flow shared by /request-delete and gallery photo deletion. */
+/** Any interaction the shared flows can answer: slash command, button, select, or modal submit. */
+export type FlowInteraction =
+  | ChatInputCommandInteraction
+  | ButtonInteraction
+  | StringSelectMenuInteraction
+  | ModalSubmitInteraction
+
+/** Delete flow shared by /request-delete, gallery photo deletion, and the button menus. */
 export async function startDeleteDraft(
-  i: ChatInputCommandInteraction,
+  i: FlowInteraction,
   table: ContentTable,
   row: Record<string, unknown>,
 ): Promise<void> {
@@ -62,14 +71,14 @@ export async function startDeleteDraft(
   await i.reply({ ...panel, flags: MessageFlags.Ephemeral })
 }
 
-/** The non-modal actions every content command shares. */
+/** The entry actions every content command and button menu shares. */
 export async function runEntryAction(
-  i: ChatInputCommandInteraction,
+  i: FlowInteraction,
   ctx: Ctx,
   table: ContentTable,
   action: string,
   entryId: string | null,
-  opts: { meta?: Record<string, unknown> } = {},
+  opts: { meta?: Record<string, unknown>; position?: number | null } = {},
 ): Promise<void> {
   const schema = schemaFor(table)
   if (!entryId) {
@@ -85,11 +94,34 @@ export async function runEntryAction(
 
   switch (action) {
     case 'edit':
+      if (i.isModalSubmit()) return // a modal cannot open another modal
       await openEditModal(i, table, row, opts.meta ?? {})
       return
 
+    case 'delete':
+      await startDeleteDraft(i, table, row)
+      return
+
+    case 'set-current': {
+      if (table !== 'events') {
+        await i.reply({ content: 'Only events have a current-event banner.', flags: MessageFlags.Ephemeral })
+        return
+      }
+      if (row.is_current === true) {
+        await i.reply({ content: `**${label}** is already the current event.`, flags: MessageFlags.Ephemeral })
+        return
+      }
+      await submitImmediate(i, ctx, {
+        kind: 'set_current',
+        table,
+        targetId: entryId,
+        payload: { meta: { label: `${row.name} (${row.month} ${row.day} ${row.year})` } },
+      })
+      return
+    }
+
     case 'reorder': {
-      const position = i.options.getInteger('position')
+      const position = opts.position ?? (i.isChatInputCommand() ? i.options.getInteger('position') : null)
       if (!position || position < 1) {
         await i.reply({ content: 'Give the new `position` (1 = first) for a reorder.', flags: MessageFlags.Ephemeral })
         return

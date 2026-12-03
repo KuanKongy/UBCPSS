@@ -8,12 +8,6 @@ import type { ComponentRegistry } from '../router.js'
 
 /** The welcome card's quick-start buttons (posted by /admin-panel). */
 export const panelComponents: ComponentRegistry = {
-  'pn:e': {
-    minTier: 'submitter',
-    async run(i) {
-      if (i.isButton()) await openCreateModal(i, 'events')
-    },
-  },
   // "Set up my profile": pick yourself from the team list, or add yourself.
   'pn:m': {
     minTier: 'submitter',

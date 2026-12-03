@@ -97,7 +97,7 @@ export async function openCreateModal(
 
 /** Open the first form page pre-filled with today's values. */
 export async function openEditModal(
-  i: ChatInputCommandInteraction | StringSelectMenuInteraction,
+  i: ChatInputCommandInteraction | ButtonInteraction | StringSelectMenuInteraction,
   table: ContentTable,
   row: Record<string, unknown>,
   meta: Record<string, unknown> = {},
@@ -386,7 +386,7 @@ export async function submitDraft(
  * review card posted immediately.
  */
 export async function submitImmediate(
-  i: ChatInputCommandInteraction,
+  i: ChatInputCommandInteraction | ButtonInteraction | StringSelectMenuInteraction | ModalSubmitInteraction,
   ctx: Ctx,
   args: {
     kind: RequestKind
