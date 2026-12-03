@@ -73,6 +73,8 @@ Fill `.env`:
 | `SUPABASE_SERVICE_ROLE_KEY` | same page, **service_role** key — server-side only, never Vercel |
 | `RIBO_SUPERADMIN_DISCORD_ID` | right-click yourself → Copy User ID |
 
+The two Copy ID entries only appear when Developer Mode is on: User Settings → Advanced → **Developer Mode**.
+
 Then:
 
 ```bash
