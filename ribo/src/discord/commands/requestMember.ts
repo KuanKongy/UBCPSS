@@ -1,0 +1,41 @@
+import { SlashCommandBuilder } from 'discord.js'
+import { openCreateModal } from '../flows.js'
+import { autocompleteEntries } from '../pickers.js'
+import type { CommandModule } from '../router.js'
+import { runEntryAction } from './shared.js'
+
+export const requestMember: CommandModule = {
+  data: new SlashCommandBuilder()
+    .setName('request-member')
+    .setDescription('Request a team-page change: add or edit a member or exec, show/hide, reorder')
+    .addStringOption((o) =>
+      o
+        .setName('action')
+        .setDescription('What should happen')
+        .setRequired(true)
+        .addChoices(
+          { name: 'Add member', value: 'add' },
+          { name: 'Edit member (e.g. your own details)', value: 'edit' },
+          { name: 'Move (reorder)', value: 'reorder' },
+          { name: 'Show on site (publish)', value: 'publish' },
+          { name: 'Hide from site (unpublish)', value: 'unpublish' },
+        ),
+    )
+    .addStringOption((o) => o.setName('member').setDescription('Which member (for everything but add)').setAutocomplete(true))
+    .addAttachmentOption((o) => o.setName('photo').setDescription('New profile photo (JPEG/PNG/WebP, square works best)'))
+    .addIntegerOption((o) => o.setName('position').setDescription('New position, 1 = first (for reorder)').setMinValue(1)),
+  minTier: 'submitter',
+  async run(i, ctx) {
+    const action = i.options.getString('action', true)
+    const att = i.options.getAttachment('photo')
+    const meta = att ? { attachment: { url: att.url, size: att.size, name: att.name } } : {}
+    if (action === 'add') {
+      await openCreateModal(i, 'team_members', meta)
+      return
+    }
+    await runEntryAction(i, ctx, 'team_members', action, i.options.getString('member'), { meta })
+  },
+  async autocomplete(i) {
+    await autocompleteEntries(i, 'team_members')
+  },
+}
