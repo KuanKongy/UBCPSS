@@ -6,9 +6,15 @@ import Sparkle from '@/components/shared/Sparkle'
 import ScrollReveal from '@/components/shared/ScrollReveal'
 import WaveTransition from '@/components/shared/WaveTransition'
 import Lightbox from '@/components/shared/Lightbox'
+import { chunk, PagedFade, PagerControls } from '@/components/shared/Pager'
 import { useGallery, useLinkedEvents } from '@/lib/cms/content'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import type { GalleryEventGroup, GalleryPhoto, LinkedEventItem } from '@/lib/types'
+
+// The newest albums keep the full photo-row treatment; older ones drop into
+// the "Earlier panels" archive grid below, six to a page.
+const BIG_ALBUMS = 3
+const ARCHIVE_PER_PAGE = 6
 
 // Panels we have no approved photos of yet ("More professor panels"). The
 // cards come from the CMS; the navy gradients cycle by position so the row
@@ -19,7 +25,7 @@ const LINKED_GRADIENTS: [string, string][] = [
   ['#4A7A9B', '#7AAFC8'],
 ]
 
-function LinkedEventCard({ item, index }: { item: LinkedEventItem; index: number }) {
+function LinkedEventCard({ item, index, active = true }: { item: LinkedEventItem; index: number; active?: boolean }) {
   const { title, subtitle, href } = item
   const lines = subtitle ? [title, subtitle] : [title]
   const [colorFrom, colorTo] = LINKED_GRADIENTS[index % LINKED_GRADIENTS.length]
@@ -28,6 +34,7 @@ function LinkedEventCard({ item, index }: { item: LinkedEventItem; index: number
       href={href}
       target="_blank"
       rel="noopener noreferrer"
+      tabIndex={active ? undefined : -1}
       whileHover={{ scale: 1.04, boxShadow: '0 20px 48px rgba(0,0,0,0.25)' }}
       transition={{ type: 'spring', stiffness: 300, damping: 22 }}
       className="focus-ring relative rounded-[16px] overflow-hidden cursor-pointer block no-underline
@@ -63,6 +70,60 @@ function LinkedEventCard({ item, index }: { item: LinkedEventItem; index: number
     </motion.a>
   )
 }
+
+/** An archived album as a cover card; clicking opens its lightbox. */
+function AlbumCoverCard({
+  group,
+  active,
+  onOpen,
+}: {
+  group: GalleryEventGroup
+  active: boolean
+  onOpen: () => void
+}) {
+  const cover = group.photos[0]
+  return (
+    <motion.button
+      type="button"
+      onClick={onOpen}
+      tabIndex={active ? undefined : -1}
+      whileHover={{ scale: 1.04, boxShadow: '0 20px 48px rgba(0,0,0,0.25)' }}
+      transition={{ type: 'spring', stiffness: 300, damping: 22 }}
+      className="focus-ring relative block overflow-hidden rounded-[16px] cursor-zoom-in p-0 text-left bg-[#D0E8F5]
+                 aspect-[4/3] sm:aspect-auto sm:min-h-[190px] lg:aspect-[4/3]
+                 shadow-[0_4px_16px_rgba(26,58,92,0.08)]"
+      aria-label={`Open album: ${group.title}`}
+    >
+      {cover && (
+        <img
+          src={cover.thumb}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      {/* Legibility scrim behind the caption */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-pss-900/70 via-pss-900/30 to-transparent"
+      />
+      <span className="absolute inset-x-0 bottom-0 p-3.5">
+        <span className="block text-[13px] font-semibold leading-snug text-white">{group.title}</span>
+        {group.subtitle && (
+          <span className="mt-0.5 block text-[11px] leading-snug text-white/85">{group.subtitle}</span>
+        )}
+        <span className="mt-1 block text-[10px] italic text-white/80">
+          {group.photos.length} photo{group.photos.length === 1 ? '' : 's'} · view album ⤢
+        </span>
+      </span>
+    </motion.button>
+  )
+}
+
+type ArchiveEntry =
+  | { kind: 'album'; group: GalleryEventGroup; groupIndex: number }
+  | { kind: 'link'; item: LinkedEventItem }
 
 function chunkPhotos(photos: GalleryPhoto[], perPage: number): GalleryPhoto[][] {
   const pages: GalleryPhoto[][] = []
@@ -193,9 +254,24 @@ function PhotoRow({
 
 export default function Gallery() {
   const [active, setActive] = useState<{ group: number; index: number } | null>(null)
+  const [archivePage, setArchivePage] = useState(0)
   const groups = useGallery()
   const linkedEvents = useLinkedEvents()
   const activeGroup = active !== null ? groups[active.group] : null
+
+  const bigGroups = groups.slice(0, BIG_ALBUMS)
+  // Older albums and photo-less panels share one archive, newest first
+  const archiveEntries: ArchiveEntry[] = [
+    ...groups.slice(BIG_ALBUMS).map((group, i): ArchiveEntry => ({
+      kind: 'album',
+      group,
+      groupIndex: BIG_ALBUMS + i,
+    })),
+    ...linkedEvents.map((item): ArchiveEntry => ({ kind: 'link', item })),
+  ]
+  const hasArchiveAlbums = archiveEntries.some((e) => e.kind === 'album')
+  const ARCHIVE_PAGES = chunk(archiveEntries, ARCHIVE_PER_PAGE)
+  const safeArchivePage = Math.min(archivePage, Math.max(0, ARCHIVE_PAGES.length - 1))
 
   return (
     <section id="gallery" className="bg-pss-100 pt-16 pb-[92px] md:pb-[116px] grain">
@@ -221,7 +297,7 @@ export default function Gallery() {
         </ScrollReveal>
 
         <div className="flex flex-col gap-10">
-          {groups.map((group, gi) => (
+          {bigGroups.map((group, gi) => (
             <ScrollReveal key={group.slug} delay={0.05 * gi}>
               <PhotoRow
                 group={group}
@@ -231,21 +307,50 @@ export default function Gallery() {
             </ScrollReveal>
           ))}
 
-          {linkedEvents.length > 0 && (
-            <ScrollReveal delay={0.05 * groups.length}>
+          {archiveEntries.length > 0 && (
+            <ScrollReveal delay={0.05 * bigGroups.length}>
               <div className="mb-5">
                 <h3 className="font-syne font-bold text-[19px] text-pss-700 mb-1">
-                  More professor panels
+                  Earlier panels
                 </h3>
                 <p className="text-[13px] text-pss-600">
-                  No photos from these yet. The full recaps live on our Instagram.
+                  {hasArchiveAlbums
+                    ? 'Albums open right here; the rest of the recaps live on our Instagram.'
+                    : 'No photos from these yet. The full recaps live on our Instagram.'}
                 </p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {linkedEvents.map((event, i) => (
-                  <LinkedEventCard key={event.href} item={event} index={i} />
+              <PagedFade
+                pages={ARCHIVE_PAGES.map((cells, pi) => (
+                  <div key={pi} className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                    {cells.map((entry, i) =>
+                      entry.kind === 'album' ? (
+                        <AlbumCoverCard
+                          key={entry.group.slug}
+                          group={entry.group}
+                          active={pi === safeArchivePage}
+                          onOpen={() => setActive({ group: entry.groupIndex, index: 0 })}
+                        />
+                      ) : (
+                        <LinkedEventCard
+                          key={entry.item.href}
+                          item={entry.item}
+                          index={i}
+                          active={pi === safeArchivePage}
+                        />
+                      ),
+                    )}
+                  </div>
                 ))}
-              </div>
+                page={safeArchivePage}
+                onPage={setArchivePage}
+                ariaLabel="Earlier panels"
+              />
+              <PagerControls
+                page={safeArchivePage}
+                total={ARCHIVE_PAGES.length}
+                onPage={setArchivePage}
+                label="earlier panels"
+              />
             </ScrollReveal>
           )}
         </div>
