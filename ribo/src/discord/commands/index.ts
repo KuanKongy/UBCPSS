@@ -1,6 +1,7 @@
 import type { CommandModule } from '../router.js'
 import help from './help.js'
 import adminConfig from './admin/config.js'
+import adminPanel from './admin/panel.js'
 import adminRoles from './admin/roles.js'
 import { adminApprove } from './admin/approve.js'
 import { adminReject } from './admin/reject.js'
@@ -38,6 +39,7 @@ export const commands: CommandModule[] = [
   adminReject,
   adminStats,
   adminSync,
+  adminPanel,
   adminConfig,
   adminRoles,
 ]

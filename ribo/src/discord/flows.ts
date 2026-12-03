@@ -83,7 +83,7 @@ export function prefillFromRow(fields: FormField[], row: Record<string, unknown>
 
 /** Open the first form page for a brand-new entry. */
 export async function openCreateModal(
-  i: ChatInputCommandInteraction,
+  i: ChatInputCommandInteraction | ButtonInteraction,
   table: ContentTable,
   meta: Record<string, unknown> = {},
 ): Promise<void> {

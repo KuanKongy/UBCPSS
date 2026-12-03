@@ -26,7 +26,11 @@ const REVIEWER_LINES = [
   '`/admin-approve` · `/admin-reject` — decide by ID (same as the buttons)',
 ]
 
-const ADMIN_LINES = ['`/admin-stats` — request metrics', '`/admin-sync` — bot ↔ website consistency check']
+const ADMIN_LINES = [
+  '`/admin-stats` — request metrics',
+  '`/admin-sync` — bot ↔ website consistency check',
+  '`/admin-panel` — post the welcome card with quick-start buttons',
+]
 
 const SUPER_LINES = [
   '`/admin-config` — channels, auto-publish, limits, daily digest',
@@ -182,6 +186,15 @@ export const GUIDES: Record<string, { tier: Tier; what: string; lines: string[] 
       'Cleans up orphaned staging uploads while it’s at it.',
     ],
   },
+  'admin-panel': {
+    tier: 'admin',
+    what: 'Posts the welcome card into the channel you run it in.',
+    lines: [
+      'No options. The card explains how requests work and carries quick-start buttons: add an event, update a member, suggest something, and an ephemeral command overview.',
+      'Meant for #website-requests — run it there once, then pin the card.',
+      'The buttons respect tiers like the commands do.',
+    ],
+  },
   'admin-config': {
     tier: 'superadmin',
     what: 'Ribo’s settings, stored in the database and changeable without a redeploy.',
@@ -204,7 +217,7 @@ export const GUIDES: Record<string, { tier: Tier; what: string; lines: string[] 
   },
 }
 
-function overview(tier: Tier): EmbedBuilder {
+export function overview(tier: Tier): EmbedBuilder {
   const sections: string[] = []
   sections.push('**For everyone**', ...MEMBER_LINES)
   if (hasTier(tier, 'submitter')) sections.push('', '**Requesting website changes**', ...SUBMITTER_LINES)

@@ -9,14 +9,9 @@ import {
 import { encodeId } from '../customId.js'
 import type { CommandModule } from '../router.js'
 
-/** Freeform suggestion box: no form schema, no publish — a card straight to the review channel. */
-const command: CommandModule = {
-  data: new SlashCommandBuilder()
-    .setName('suggest')
-    .setDescription('Anything the other commands don’t cover: ideas, fixes, general website requests'),
-  minTier: 'submitter',
-  async run(i) {
-    const modal = new ModalBuilder()
+/** Shared with the welcome panel's 💡 button. */
+export function suggestModal(): ModalBuilder {
+  return new ModalBuilder()
       .setCustomId(encodeId('sg', 'm'))
       .setTitle('Suggestion for the website team')
       .addComponents(
@@ -38,7 +33,16 @@ const command: CommandModule = {
             .setRequired(true),
         ),
       )
-    await i.showModal(modal)
+}
+
+/** Freeform suggestion box: no form schema, no publish — a card straight to the review channel. */
+const command: CommandModule = {
+  data: new SlashCommandBuilder()
+    .setName('suggest')
+    .setDescription('Anything the other commands don’t cover: ideas, fixes, general website requests'),
+  minTier: 'submitter',
+  async run(i) {
+    await i.showModal(suggestModal())
   },
 }
 
