@@ -41,7 +41,7 @@ export const requestContent: CommandModule = {
     .addAttachmentOption((o) =>
       o.setName('image').setDescription('Partner logo or testimonial photo (JPEG/PNG/WebP)'),
     )
-    .addStringOption((o) => o.setName('hint').setDescription("Just press Enter — the entry's fields are filled in the form that pops up")),
+    .addStringOption((o) => o.setName('dont-click-this').setDescription("Just press Enter — the entry's fields are filled in the form that pops up")),
   minTier: 'submitter',
   async run(i, ctx) {
     const table = i.options.getString('type', true) as ContentTable

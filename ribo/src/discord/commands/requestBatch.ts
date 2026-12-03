@@ -74,7 +74,7 @@ export const requestBatch: CommandModule = {
     )
     .addStringOption((o) => o.setName('entry').setDescription('Which existing entry (edit/delete/move)').setAutocomplete(true))
     .addIntegerOption((o) => o.setName('position').setDescription('New position, 1 = first (for move)').setMinValue(1))
-    .addStringOption((o) => o.setName('hint').setDescription("Just press Enter — the change's fields are filled in the form that pops up")),
+    .addStringOption((o) => o.setName('dont-click-this').setDescription("Just press Enter — the change's fields are filled in the form that pops up")),
   minTier: 'submitter',
   async run(i, ctx) {
     const action = i.options.getString('action', true)

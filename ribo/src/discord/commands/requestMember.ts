@@ -24,7 +24,7 @@ export const requestMember: CommandModule = {
     .addStringOption((o) => o.setName('member').setDescription('Which member (for everything but add)').setAutocomplete(true))
     .addAttachmentOption((o) => o.setName('photo').setDescription('New profile photo (JPEG/PNG/WebP, square works best)'))
     .addIntegerOption((o) => o.setName('position').setDescription('New position, 1 = first (for reorder)').setMinValue(1))
-    .addStringOption((o) => o.setName('hint').setDescription('Just press Enter — name, role, email & LinkedIn are filled in the form that pops up')),
+    .addStringOption((o) => o.setName('dont-click-this').setDescription('Just press Enter — name, role, email & LinkedIn are filled in the form that pops up')),
   minTier: 'submitter',
   async run(i, ctx) {
     const action = i.options.getString('action', true)
