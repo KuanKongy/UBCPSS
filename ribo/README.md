@@ -122,8 +122,9 @@ batch atomicity (one bad item rolls back everything).
   requests.
 - **Bot silent** — `/healthz`, then Railway logs. Interactions require the
   commands to be registered (`npm run register`) in *that* guild.
-- **DMs not arriving** — the member has server DMs off; Ribo falls back to
-  the notify channel automatically once `/admin-config channels` is set.
+- **DMs not arriving** — the member has server DMs off. If a notify channel
+  is configured Ribo falls back to it; otherwise they can always check
+  `/my-requests`.
 
 ⚠️ Never run `scripts/seed-cms.mjs` at the repo root against the production
 Supabase — it wipes and reseeds every content table.

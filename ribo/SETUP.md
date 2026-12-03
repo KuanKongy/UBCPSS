@@ -31,11 +31,25 @@ Message History. Pick the UBCPSS server, authorize.
 
 ## 3. Create the channels
 
-1. **#website-requests** — *private*. Who can see it: reviewers/admins **and
-   Ribo** (add the bot or its role explicitly). Review cards with
-   Approve/Reject buttons land here, and the daily digest too.
-2. **#website-updates** — where members who have DMs off get their
-   notifications (public or semi-public). Ribo needs Send Messages here.
+Exactly two:
+
+1. **#website-requests** — for members. This is the only place commands work
+   (locked down below). Every Ribo reply is ephemeral, so members never see
+   each other's requests and the channel stays empty. Recommended: deny
+   **Send Messages** for @everyone so nobody can chat in it — slash commands
+   still work without it.
+2. **#website-review** — *private*: reviewers/admins **and Ribo** only (add
+   the bot or its role explicitly). Review cards with Approve/Reject buttons
+   land here, and the daily digest too.
+
+Then lock commands to those channels: Server Settings → **Integrations →
+Ribo** → under **Channels**, turn off *All Channels* and add
+#website-requests and #website-review. Commands now fail everywhere else,
+and members can't see the review channel at all.
+
+Notifications are sent by DM. If a member has DMs off, they can still check
+`/my-requests` any time. (If you ever want a public fallback channel
+instead, create one and set it as `notify` in step 6 — optional.)
 
 (No need to copy channel IDs — `/admin-config channels` in step 6 uses
 Discord's channel picker.)
@@ -79,7 +93,8 @@ You should see `ribo is up 🧬` and `/help` should answer in the server.
 
 In Discord:
 
-1. `/admin-config channels` → pick `review:` #website-requests and `notify:` #website-updates
+1. `/admin-config channels` → pick `review:` #website-review (leave `notify`
+   unset: notifications go by DM only)
 2. `/admin-roles add tier:reviewer role:@Admins` (repeat for `admin`,
    `superadmin`, and set `submitter` to whatever role may file requests —
    e.g. @Exec or @everyone's member role).
