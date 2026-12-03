@@ -17,6 +17,7 @@ const SUBMITTER_LINES = [
   '`/request-content` — testimonials, FAQ, partners, stats, linked events, site links',
   '`/request-delete` — remove an existing entry (picked from a list)',
   '`/request-batch` — bundle several changes into one reviewable request',
+  '`/suggest` — anything else, in your own words',
 ]
 
 const REVIEWER_LINES = [
@@ -127,6 +128,15 @@ export const GUIDES: Record<string, { tier: Tier; what: string; lines: string[] 
       '`action:` **Show my batch** — the current contents, with per-item remove buttons.',
       '`action:` **Start a fresh batch** — abandons the open one.',
       'Publishing is all-or-nothing: if one item fails, none of them touch the site.',
+    ],
+  },
+  suggest: {
+    tier: 'submitter',
+    what: 'The suggestion box: anything the other commands don’t cover, in your own words.',
+    lines: [
+      'No options — press Enter and a form opens: a one-line summary plus the full text.',
+      'It goes straight to the website team’s channel. Nothing to approve, nothing published.',
+      'Good for: new ideas, something looks wrong, a change too big for one request.',
     ],
   },
   'admin-requests': {

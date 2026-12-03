@@ -26,6 +26,7 @@ Full parity with the `/admin` dashboard:
 | Testimonials, FAQ, partners (logos), stats, linked events, site links | `/request-content` |
 | Deleting anything (protected links refused) | `/request-delete` |
 | Several changes across any tables, approved as one | `/request-batch` |
+| Anything else, in your own words (freeform suggestion) | `/suggest` |
 
 Reorder and publish/hide are actions on the relevant command. Everyone can
 track their own requests with `/my-requests` and `/request-details`.

@@ -17,6 +17,7 @@ import { requestDetails } from './requestDetails.js'
 import { requestEvent } from './requestEvent.js'
 import { requestGallery } from './requestGallery.js'
 import { requestMember } from './requestMember.js'
+import suggest from './suggest.js'
 
 /** Every slash command Ribo registers (guild-scoped). */
 export const commands: CommandModule[] = [
@@ -28,6 +29,7 @@ export const commands: CommandModule[] = [
   requestContact,
   requestDelete,
   requestBatch,
+  suggest,
   myRequests,
   requestDetails,
   adminRequests,
