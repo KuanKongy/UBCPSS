@@ -60,6 +60,19 @@ describe('submit → approve → publish', () => {
     expect(db.table('ribo_audit_log').some((a) => a.action === 'publish.ok')).toBe(true)
   })
 
+  it('an approved linked-event create lands on top (prepended sort_order)', async () => {
+    db.table('linked_events').push(
+      { id: 'l0', title: 'Oldest', href: 'https://a', sort_order: 2 },
+      { id: 'l1', title: 'Newest so far', href: 'https://b', sort_order: 0 },
+    )
+    const req = await submitted('create', 'linked_events', { fields: { title: 'Brand new', href: 'https://c' } })
+    await setStatus(req.id, 'pending', 'approved')
+    const result = await publishRequest((await getRequest(req.id))!, 'admin-1')
+    expect(result.ok).toBe(true)
+    const added = db.table('linked_events').find((r) => r.title === 'Brand new')!
+    expect(added.sort_order).toBe(-1) // below the current minimum of 0: first on the site
+  })
+
   it('an edit touches only the requested fields', async () => {
     db.table('team_members').push({ id: 'm1', name: 'Someone', role: 'Member', email: 'a@b.ca', sort_order: 1 })
     const req = await submitted('update', 'team_members', { fields: { role: 'Co-President' } }, 'm1')

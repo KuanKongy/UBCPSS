@@ -254,6 +254,8 @@ export function executePublishRpc(db: FakeDb, args: Record<string, unknown>): Re
                 ? table.filter((r) => r.album_id === row.album_id)
                 : table
             row.sort_order = Math.max(0, ...scopeRows.map((r) => Number(r.sort_order ?? 0))) + 1
+          } else if (op.sort === 'prepend') {
+            row.sort_order = Math.min(1, ...table.map((r) => Number(r.sort_order ?? 0))) - 1
           }
           table.push(row)
           if (op.capture) captures.set(op.capture, String(row.id))

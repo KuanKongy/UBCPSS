@@ -75,9 +75,19 @@ describe('what each request kind writes', () => {
         { lg_url: 'L2', md_url: 'M2', thumb_url: 'S2', alt: '', ratio: 1, width: 800 },
       ],
     )
-    expect(plan[0]).toMatchObject({ op: 'insert', table: 'gallery_albums', capture: 'album' })
+    // Album prepends (newest first on the site); its photos append within it
+    expect(plan[0]).toMatchObject({ op: 'insert', table: 'gallery_albums', capture: 'album', sort: 'prepend' })
     expect(plan[1]).toMatchObject({ op: 'insert', table: 'gallery_photos', album_ref: 'album', sort: 'append' })
     expect(plan).toHaveLength(3)
+  })
+
+  it('linked event create prepends so it shows first on the site', () => {
+    const plan = buildWritePlan(
+      req({ content_type: 'linked_events', payload: { fields: { title: 'Panel', href: 'https://x' } } }),
+    )
+    expect(plan).toEqual([
+      { op: 'insert', table: 'linked_events', row: { title: 'Panel', href: 'https://x' }, sort: 'prepend' },
+    ])
   })
 
   it('photo append targets the existing album directly', () => {

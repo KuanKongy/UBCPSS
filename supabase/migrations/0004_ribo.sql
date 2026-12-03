@@ -130,7 +130,7 @@ revoke all on public.ribo_requests, public.ribo_request_revisions,
 -- makes Discord button retries safe.
 --
 -- writes: jsonb array, each element one of
---   {"op":"insert","table":t,"row":{...},"sort":"append"?,"capture":name?,"album_ref":name?}
+--   {"op":"insert","table":t,"row":{...},"sort":"append"|"prepend"?,"capture":name?,"album_ref":name?}
 --   {"op":"update","table":t,"id":uuid,"row":{...}}
 --   {"op":"delete","table":t,"id":uuid}
 --   {"op":"clear_current","table":"events"}
@@ -194,6 +194,11 @@ begin
         else
           execute format('select coalesce(max(sort_order),0)+1 from public.%I', tbl) into next_sort;
         end if;
+        row_data := row_data || jsonb_build_object('sort_order', next_sort);
+      elsif w->>'sort' = 'prepend' then
+        -- The site shows these tables in stored order with the newest first,
+        -- so new rows go on top without renumbering anything.
+        execute format('select coalesce(min(sort_order),1)-1 from public.%I', tbl) into next_sort;
         row_data := row_data || jsonb_build_object('sort_order', next_sort);
       end if;
       select string_agg(quote_ident(k), ',') into cols from jsonb_object_keys(row_data) as k;

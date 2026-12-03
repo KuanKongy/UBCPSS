@@ -90,7 +90,7 @@ export interface UploadRow {
 
 /** Ordered operations executed atomically by the ribo_publish_request RPC. */
 export type WriteOp =
-  | { op: 'insert'; table: ContentTable; row: Record<string, unknown>; sort?: 'append'; capture?: string; album_ref?: string }
+  | { op: 'insert'; table: ContentTable; row: Record<string, unknown>; sort?: 'append' | 'prepend'; capture?: string; album_ref?: string }
   | { op: 'update'; table: ContentTable; id: string; row: Record<string, unknown> }
   | { op: 'delete'; table: ContentTable; id: string }
   | { op: 'clear_current'; table: 'events' }

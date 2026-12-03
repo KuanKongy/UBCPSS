@@ -18,6 +18,13 @@ export interface OpsInput {
   meta?: { position?: number; album_id?: string | null } & Record<string, unknown>
 }
 
+// The site shows these tables in stored order with the newest first, so new
+// rows are prepended (sort_order = min - 1) instead of appended. Events are
+// not here: the site orders them by their real date.
+const PREPEND_TABLES: ReadonlySet<ContentTable> = new Set(['gallery_albums', 'linked_events'])
+
+const insertSort = (table: ContentTable) => (PREPEND_TABLES.has(table) ? ('prepend' as const) : ('append' as const))
+
 /**
  * The write plan for one logical change. Every special case the CMS has:
  * - events_one_current: any write that sets is_current clears the old one
@@ -33,7 +40,7 @@ export function opsForItem(item: OpsInput): WriteOp[] {
     case 'create': {
       const ops: WriteOp[] = []
       if (table === 'events' && fields.is_current === true) ops.push({ op: 'clear_current', table: 'events' })
-      ops.push({ op: 'insert', table, row: fields, sort: 'append' })
+      ops.push({ op: 'insert', table, row: fields, sort: insertSort(table) })
       return ops
     }
     case 'update': {
@@ -94,7 +101,7 @@ export function buildWritePlan(req: RequestRow, photos: PhotoInsert[] = []): Wri
 
   // Gallery: album create carries its photos; photo appends go to an existing album.
   if (req.content_type === 'gallery_albums' && req.kind === 'create') {
-    const ops: WriteOp[] = [{ op: 'insert', table: 'gallery_albums', row: fields, sort: 'append', capture: 'album' }]
+    const ops: WriteOp[] = [{ op: 'insert', table: 'gallery_albums', row: fields, sort: 'prepend', capture: 'album' }]
     for (const p of photos) {
       ops.push({ op: 'insert', table: 'gallery_photos', row: { ...p }, sort: 'append', album_ref: 'album' })
     }
