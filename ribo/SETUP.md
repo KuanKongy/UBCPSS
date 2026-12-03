@@ -8,8 +8,12 @@ Developer Portal, your Discord server, the Supabase SQL editor, and Railway.
 1. <https://discord.com/developers/applications> → **New Application** → name it `Ribo`.
 2. **General Information**: upload `ribo/assets/ribo-1024.png` as the App Icon.
    Copy the **Application ID** → this is `DISCORD_APP_ID`.
-3. **Bot** tab:
-   - Upload `ribo/assets/ribo-1024.png` as the bot avatar too.
+3. **Installation** tab: set **Install Link** to **None** and save. Discord
+   refuses to make a bot private while it still has a default install link
+   ("Private application cannot have a default authorization link").
+4. **Bot** tab:
+   - Upload `ribo/assets/ribo-1024.png` as the bot avatar too, and
+     `ribo/assets/ribo-banner.png` as the **Banner**.
    - **Reset Token** → copy it → this is `DISCORD_TOKEN` (shown once).
    - Privileged intents: leave **all three OFF** (Ribo only needs the plain Guilds intent).
    - Turn **Public Bot OFF** so only you can invite it.
