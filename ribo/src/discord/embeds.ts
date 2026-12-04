@@ -125,6 +125,9 @@ function singleBody(req: RequestRow): string[] {
       break
     default:
       lines.push(...diffLines(fields, current, req.kind === 'update'))
+      if (meta.set_current_on_create === true && !('is_current' in fields)) {
+        lines.push('**current event**: becomes the banner event when published')
+      }
   }
   if (req.payload.upload) lines.push('**photo**: 📎 new image attached (processed & waiting)')
   const photos = req.payload.photos

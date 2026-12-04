@@ -1,18 +1,27 @@
 import { MessageFlags } from 'discord.js'
 import { overview } from '../commands/help.js'
-import { NEW_MEMBER, memberPickerReply } from '../commands/shared.js'
+import { NEW_MEMBER } from '../commands/shared.js'
 import { suggestModal } from '../commands/suggest.js'
 import { openCreateModal, openEditModal } from '../flows.js'
 import { fetchRow } from '../pickers.js'
 import type { ComponentRegistry } from '../router.js'
+import { actionRows } from './hub.js'
 
 /** The welcome card's quick-start buttons (posted by /admin-panel). */
 export const panelComponents: ComponentRegistry = {
-  // "Set up my profile": pick yourself from the team list, or add yourself.
+  // "Set up my profile": the full member action menu, like the other hubs.
   'pn:m': {
     minTier: 'submitter',
     async run(i) {
-      if (i.isButton()) await memberPickerReply(i)
+      if (!i.isButton()) return
+      await i.reply({
+        content:
+          'What should happen with **team members**?\n' +
+          '(**Edit** is the one for your own profile — it opens pre-filled, change only what you want.)\n' +
+          '(A profile photo needs `/request-member` with the `photo` option — buttons cannot attach files.)',
+        components: actionRows('tm', false),
+        flags: MessageFlags.Ephemeral,
+      })
     },
   },
   'pn:p': {

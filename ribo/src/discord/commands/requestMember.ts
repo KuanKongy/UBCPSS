@@ -1,5 +1,5 @@
 import { SlashCommandBuilder } from 'discord.js'
-import { openCreateModal } from '../flows.js'
+import { openCreateModal, stashMeta } from '../flows.js'
 import { autocompleteEntries } from '../pickers.js'
 import type { CommandModule } from '../router.js'
 import { memberPickerReply, runEntryAction } from './shared.js'
@@ -36,7 +36,9 @@ export const requestMember: CommandModule = {
     }
     const member = i.options.getString('member')
     if (action === 'edit' && !member) {
-      // No member picked: offer the same guided "Which one is you?" list as the welcome card.
+      // No member picked: offer the same guided "Which one is you?" list as the
+      // welcome card. Stash the photo now — the picker's modal pops it on submit.
+      if (att) stashMeta(i.user.id, 'team_members', meta)
       await memberPickerReply(i)
       return
     }

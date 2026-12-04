@@ -230,6 +230,19 @@ export function draftPanel(req: RequestRow): {
     )
   }
 
+  if (req.content_type === 'events' && req.kind === 'create') {
+    const curOn = ((req.payload.meta as Record<string, unknown>) ?? {}).set_current_on_create === true
+    rows.push(
+      new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(encodeId('sf', 'cur', id32))
+          .setLabel(curOn ? 'Will become the current event — click to undo' : 'Make it the current event (banner)')
+          .setEmoji('📌')
+          .setStyle(curOn ? ButtonStyle.Primary : ButtonStyle.Secondary),
+      ),
+    )
+  }
+
   const photos = (req.payload.photos as StagedGalleryPhoto[] | undefined) ?? []
   if (photos.length > 0) {
     const captionRow = new ActionRowBuilder<MessageActionRowComponentBuilder>()

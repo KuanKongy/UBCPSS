@@ -294,6 +294,21 @@ export const submitFlowComponents: ComponentRegistry = {
     },
   },
 
+  /** Draft panel: toggle "make current after publish" on an event create. args: [req32] */
+  'sf:cur': {
+    minTier: 'submitter',
+    async run(i, args) {
+      const button = i as ButtonInteraction
+      const req = await loadOwnDraft(button, args[0])
+      if (!req) return
+      const meta = { ...((req.payload.meta as Record<string, unknown>) ?? {}) }
+      if (meta.set_current_on_create === true) delete meta.set_current_on_create
+      else meta.set_current_on_create = true
+      const updated = await updatePayload(req.id, { ...req.payload, meta })
+      await button.update(draftPanel(updated))
+    },
+  },
+
   /** Draft panel: events tag color. args: [req32] */
   'sf:col': {
     minTier: 'submitter',
