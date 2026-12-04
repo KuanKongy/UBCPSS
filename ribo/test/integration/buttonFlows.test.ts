@@ -58,6 +58,7 @@ const EVENT = randomUUID()
 const ALBUM = randomUUID()
 const EMPTY_ALBUM = randomUUID()
 const PHOTO = randomUUID()
+const TESTIMONIAL = randomUUID()
 
 interface Captured {
   via: 'reply' | 'update' | 'showModal' | 'editReply'
@@ -187,6 +188,9 @@ beforeEach(() => {
   db.table('gallery_photos').push({
     id: PHOTO, album_id: ALBUM, alt: 'crowd', sort_order: 1, published: true,
   })
+  db.table('testimonials').push({
+    id: TESTIMONIAL, name: 'Alum A', program: 'Biology', photo_url: null, sort_order: 1, published: true,
+  })
 })
 
 describe('welcome card openers', () => {
@@ -215,16 +219,19 @@ describe('profile (team member) actions', () => {
     expect(modalOf(cap).custom_id).toBe(`1:md:n:tm:c:-:0`)
   })
 
-  it('edit goes through the guided picker and opens the form pre-filled', async () => {
+  it('edit mirrors the command: pick yourself, then fields or photo', async () => {
     const [picker] = await press('hb:a', ['tm', 'e'])
-    expect(String(picker.payload.content)).toContain('pre-filled')
+    expect(String(picker.payload.content)).toContain('what changes')
 
-    const [modal] = await press('pn:p', [], 'select', { values: [MEMBER] })
+    // Picking yourself forks into the command's two options: form or photo.
+    const [choice] = await press('pn:p', [], 'select', { values: [MEMBER] })
+    const m32 = compactUuid(MEMBER)
+    expect(buttonIds(choice)).toEqual([`1:hb:f:tm:${m32}`, `1:hb:o:tm:${m32}`])
+
+    const [modal] = await press('hb:f', ['tm', m32])
     const json = modalOf(modal)
-    expect(json.custom_id).toBe(`1:md:n:tm:u:${compactUuid(MEMBER)}:0`)
-    const inputs = modalInputs(modal)
-    expect(inputs.map((c) => c.value)).toContain('Jackson Zhou') // prefill proves "fix any text field" works
-    expect(inputs.map((c) => c.custom_id)).toContain('photo') // the form itself takes the photo
+    expect(json.custom_id).toBe(`1:md:n:tm:u:${m32}:0`)
+    expect(modalInputs(modal).map((c) => c.value)).toContain('Jackson Zhou') // prefilled
 
     const [blank] = await press('pn:p', [], 'select', { values: ['__new'] })
     expect(modalOf(blank).custom_id).toBe(`1:md:n:tm:c:-:0`)
@@ -354,17 +361,33 @@ describe('photo uploads via buttons', () => {
     expect(requests()).toHaveLength(0)
   })
 
-  it('profile form carries the photo directly: one modal, text + file', async () => {
-    const [panel] = await press('md:n', ['tm', 'u', compactUuid(MEMBER), '0'], 'modal', {
-      fields: { email: 'jz@ubcpss.ca' },
-      files: [FILES[0]],
-    })
+  it('the photo choice files a photo-only request, like the command photo option', async () => {
+    const m32 = compactUuid(MEMBER)
+    const [modal] = await press('hb:o', ['tm', m32])
+    expect(modalOf(modal).custom_id).toBe(`1:md:po:tm:${m32}`)
+
+    const [panel] = await press('md:po', ['tm', m32], 'modal', { files: [FILES[0]] })
     expect(panel.via).toBe('editReply') // attachment present → deferred, then panel
     const draft = requests().find((r) => r.content_type === 'team_members' && r.status === 'draft')!
+    expect(draft).toMatchObject({ kind: 'update', target_id: MEMBER })
     expect((draft.payload as { upload: { staged: string } }).upload.staged).toBe('staging/x/avatar.webp')
+    expect(buttonIds(panel)).toContain(`1:sf:pg:${compactUuid(String(draft.id))}:0`) // fields still reachable
 
     await press('sf:sub', [compactUuid(String(draft.id))])
-    expect(requests().find((r) => r.id === draft.id)!.status).toBe('pending')
+    expect(requests().find((r) => r.id === draft.id)!.status).toBe('pending') // photo alone is a valid change
+  })
+
+  it('a testimonial edit gets the same fields-or-photo fork', async () => {
+    const [choice] = await press('hb:k', ['ts', 'e'], 'select', { values: [TESTIMONIAL] })
+    const t32 = compactUuid(TESTIMONIAL)
+    expect(buttonIds(choice)).toEqual([`1:hb:f:ts:${t32}`, `1:hb:o:ts:${t32}`])
+    const [modal] = await press('hb:f', ['ts', t32])
+    expect(modalOf(modal).custom_id).toBe(`1:md:n:ts:u:${t32}:0`)
+  })
+
+  it('an event edit opens the form directly — events have no image option', async () => {
+    const [modal] = await press('hb:k', ['ev', 'e'], 'select', { values: [EVENT] })
+    expect(modalOf(modal).custom_id).toBe(`1:md:n:ev:u:${compactUuid(EVENT)}:0`)
   })
 
   it('profile photo: draft panel button → file modal → staged upload → submit', async () => {

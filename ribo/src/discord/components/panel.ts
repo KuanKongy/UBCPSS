@@ -2,7 +2,7 @@ import { MessageFlags } from 'discord.js'
 import { overview } from '../commands/help.js'
 import { NEW_MEMBER } from '../commands/shared.js'
 import { suggestModal } from '../commands/suggest.js'
-import { openCreateModal, openEditModal } from '../flows.js'
+import { editChoiceReply, openCreateModal } from '../flows.js'
 import { fetchRow } from '../pickers.js'
 import type { ComponentRegistry } from '../router.js'
 import { actionRows } from './hub.js'
@@ -17,7 +17,7 @@ export const panelComponents: ComponentRegistry = {
       await i.reply({
         content:
           'What should happen with **team members**?\n' +
-          '(**Edit** is the one for your own profile — it opens pre-filled, photo included; change only what you want.)\n' +
+          '(**Edit** is the one for your own profile — pick yourself, then change your fields or your photo.)\n' +
           '(**Move** changes where on the page a member appears.)',
         components: actionRows('tm', false),
         flags: MessageFlags.Ephemeral,
@@ -38,7 +38,8 @@ export const panelComponents: ComponentRegistry = {
         await i.reply({ content: "I can't find that member anymore. Try `/request-member action:edit`.", flags: MessageFlags.Ephemeral })
         return
       }
-      await openEditModal(i, 'team_members', row)
+      // Mirror of the command's member + photo + form options: pick what changes.
+      await editChoiceReply(i, 'team_members', row)
     },
   },
   'pn:s': {

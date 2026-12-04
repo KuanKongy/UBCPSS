@@ -10,7 +10,6 @@ import { expandUuid } from '../customId.js'
 import { displayId, noteEmbed } from '../embeds.js'
 import {
   collectModalInput,
-  collectModalUpload,
   createDraftFromModal,
   draftPanel,
   openCaptionModal,
@@ -87,7 +86,6 @@ export const submitFlowComponents: ComponentRegistry = {
       const table = tableFromCode(ctCode)
       const schema = schemaFor(table)
       const input = collectModalInput(modal, pagesFor(schema)[0])
-      const attachment = collectModalUpload(modal, pagesFor(schema)[0])
 
       if (kindCode === 'u') {
         const targetId = expandUuid(target32)
@@ -103,11 +101,10 @@ export const submitFlowComponents: ComponentRegistry = {
           input,
           current: snapshotOf(table, row),
           label: schema.rowLabel(row),
-          attachment,
         })
         return
       }
-      await createDraftFromModal(modal, { table, kind: 'create', targetId: null, input, current: null, label: null, attachment })
+      await createDraftFromModal(modal, { table, kind: 'create', targetId: null, input, current: null, label: null })
     },
   },
 
@@ -123,11 +120,6 @@ export const submitFlowComponents: ComponentRegistry = {
       const input = { ...((req.payload.input as Record<string, string>) ?? {}), ...collectModalInput(modal, page) }
       req.payload = { ...req.payload, input }
       reparse(req)
-      const upload = collectModalUpload(modal, page)
-      if (upload) {
-        await stageAndRefresh(modal, req, upload) // persists the text merge too
-        return
-      }
       const updated = await updatePayload(req.id, req.payload)
       await showPanel(modal, updated)
     },
@@ -173,21 +165,6 @@ export const submitFlowComponents: ComponentRegistry = {
         }
       }
 
-      const upload = collectModalUpload(modal, pagesFor(schema)[0])
-      if (upload) {
-        await modal.deferReply({ flags: MessageFlags.Ephemeral })
-        const config = await getConfig()
-        try {
-          req.payload.upload = await stageSingleImage(req.id, req.content_type as ContentTable, upload, config.settings.max_upload_mb)
-        } catch (err) {
-          if (err instanceof ImageError) {
-            await modal.editReply({ content: `⚠️ attachment rejected: ${err.message} — nothing was resubmitted; press Resubmit and try again.` })
-            return
-          }
-          throw err
-        }
-      }
-
       await snapshotRevision(req, req.review_note)
       const meta = { ...((req.payload.meta as Record<string, unknown>) ?? {}) }
       delete meta.problems
@@ -198,11 +175,10 @@ export const submitFlowComponents: ComponentRegistry = {
       } as Partial<RequestRow>)
       await updateReviewCard(modal.client, updated)
       await audit('request.resubmit', { actor: modal.user.id, requestId: req.id, details: { revision: updated.revision } })
-      const done = {
+      await modal.reply({
         embeds: [noteEmbed(`${displayId(updated)} — revision ${updated.revision} submitted`, 'Back with the reviewers. 🧬', 'pending')],
-      }
-      if (upload) await modal.editReply(done)
-      else await modal.reply({ ...done, flags: MessageFlags.Ephemeral })
+        flags: MessageFlags.Ephemeral,
+      })
     },
   },
 

@@ -62,22 +62,15 @@ function modalFor(id: string, title: string, fields: FormField[], values: Record
   const modal = new ModalBuilder().setCustomId(id).setTitle(title.slice(0, 45))
   for (const f of fields) {
     const label = new LabelBuilder().setLabel(f.label.slice(0, 45))
-    if (f.file) {
-      if (f.placeholder) label.setDescription(f.placeholder.slice(0, 100))
-      label.setFileUploadComponent(
-        new FileUploadBuilder().setCustomId(f.key).setMaxValues(1).setFileTypes('image').setRequired(f.required),
-      )
-    } else {
-      const input = new TextInputBuilder()
-        .setCustomId(f.key)
-        .setStyle(f.paragraph ? TextInputStyle.Paragraph : TextInputStyle.Short)
-        .setRequired(f.required)
-      if (f.placeholder) input.setPlaceholder(f.placeholder.slice(0, 100))
-      if (f.maxLength) input.setMaxLength(f.maxLength)
-      const v = values[f.key]
-      if (v) input.setValue(v.slice(0, f.maxLength ?? 4000))
-      label.setTextInputComponent(input)
-    }
+    const input = new TextInputBuilder()
+      .setCustomId(f.key)
+      .setStyle(f.paragraph ? TextInputStyle.Paragraph : TextInputStyle.Short)
+      .setRequired(f.required)
+    if (f.placeholder) input.setPlaceholder(f.placeholder.slice(0, 100))
+    if (f.maxLength) input.setMaxLength(f.maxLength)
+    const v = values[f.key]
+    if (v) input.setValue(v.slice(0, f.maxLength ?? 4000))
+    label.setTextInputComponent(input)
     modal.addLabelComponents(label)
   }
   return modal
@@ -141,7 +134,7 @@ export function modalForBatchItem(
   row: Record<string, unknown>,
 ): ModalBuilder {
   const schema = schemaFor(table)
-  const page = pagesFor(schema)[0].filter((f) => !f.file) // batch items carry no images
+  const page = pagesFor(schema)[0]
   const id = encodeId(
     'md',
     'bi',
@@ -181,6 +174,59 @@ export const IMAGE_WORD: Partial<Record<ContentTable, string>> = {
   team_members: 'photo',
   partners: 'logo',
   testimonials: 'photo',
+}
+
+const IMAGE_COLUMN: Partial<Record<ContentTable, string>> = {
+  team_members: 'photo_url',
+  partners: 'logo_url',
+  testimonials: 'photo_url',
+}
+
+/**
+ * The button mirror of the command's separate `photo`/`image` option: after
+ * the entry is picked, choose what changes — the fields, or the image. Both
+ * roads end on the same draft panel, where the other one stays available.
+ */
+export async function editChoiceReply(
+  i: ButtonInteraction | StringSelectMenuInteraction,
+  table: ContentTable,
+  row: Record<string, unknown>,
+): Promise<void> {
+  const word = IMAGE_WORD[table] ?? 'photo'
+  const hasImage = Boolean(row[IMAGE_COLUMN[table] ?? 'photo_url'])
+  const ct = CONTENT_CODES[table]
+  const id32 = compactUuid(String(row.id))
+  const buttons = new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(
+    new ButtonBuilder().setCustomId(encodeId('hb', 'f', ct, id32)).setEmoji('✏️').setLabel('Edit fields').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId(encodeId('hb', 'o', ct, id32))
+      .setEmoji('📷')
+      .setLabel(hasImage ? `Replace ${word}` : `Add ${word}`)
+      .setStyle(ButtonStyle.Secondary),
+  )
+  const payload = {
+    content: `**${schemaFor(table).rowLabel(row)}** — what should change?\n(You can do both: each ends on a draft panel that offers the other.)`,
+    components: [buttons],
+  }
+  if (i.isStringSelectMenu()) await i.update(payload)
+  else await i.reply({ ...payload, flags: MessageFlags.Ephemeral })
+}
+
+/** The image half of that choice: one file field, nothing else to type. */
+export function photoOnlyModal(table: ContentTable, row: Record<string, unknown>): ModalBuilder {
+  const word = IMAGE_WORD[table] ?? 'photo'
+  const hasImage = Boolean(row[IMAGE_COLUMN[table] ?? 'photo_url'])
+  return new ModalBuilder()
+    .setCustomId(encodeId('md', 'po', CONTENT_CODES[table], compactUuid(String(row.id))))
+    .setTitle(`${hasImage ? 'Replace' : 'Add'} ${word} — ${schemaFor(table).rowLabel(row)}`.slice(0, 45))
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel(`The ${word} (JPEG/PNG/WebP)`)
+        .setDescription(word === 'logo' ? 'Shown on the partners strip.' : 'A square crop works best.')
+        .setFileUploadComponent(
+          new FileUploadBuilder().setCustomId('photo').setMaxValues(1).setFileTypes('image').setRequired(true),
+        ),
+    )
 }
 
 /** One-field modal: upload or replace the entry's single image. */
@@ -287,19 +333,9 @@ export function modalPage0ForResubmit(req: RequestRow): ModalBuilder {
 export function collectModalInput(i: ModalSubmitInteraction, fields: FormField[]): Record<string, string> {
   const out: Record<string, string> = {}
   for (const f of fields) {
-    if (!f.file && i.fields.fields.has(f.key)) out[f.key] = i.fields.getTextInputValue(f.key)
+    if (i.fields.fields.has(f.key)) out[f.key] = i.fields.getTextInputValue(f.key)
   }
   return out
-}
-
-/** The first image uploaded through a form page's file field, if any. */
-export function collectModalUpload(i: ModalSubmitInteraction, fields: FormField[]): AttachmentRef | null {
-  for (const f of fields) {
-    if (!f.file) continue
-    const file = i.fields.getUploadedFiles(f.key)?.first()
-    if (file) return { url: file.url, size: file.size, name: file.name }
-  }
-  return null
 }
 
 /* ------------------------------------------------------------------ draft panel */

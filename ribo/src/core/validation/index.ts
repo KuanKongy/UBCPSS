@@ -18,8 +18,6 @@ export interface FormField {
   paragraph?: boolean
   placeholder?: string
   maxLength?: number
-  /** An optional image upload instead of a text input (placeholder = hint). */
-  file?: boolean
   /** Prefill string for edit modals; default String(row[key] ?? ''). */
   fromRow?(row: Record<string, unknown>): string
 }

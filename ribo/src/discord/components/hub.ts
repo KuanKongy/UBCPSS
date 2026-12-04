@@ -17,8 +17,17 @@ import type { AttachmentRef } from '../../images/intake.js'
 import { db, must } from '../../supabase/client.js'
 import type { ContentTable } from '../../types.js'
 import { CONTENT_CODES, compactUuid, contentFromCode, encodeId, expandUuid } from '../customId.js'
-import { galleryUploadModal, openCreateModal, openEditModal, startGalleryUploadDraft } from '../flows.js'
-import { fetchRow } from '../pickers.js'
+import {
+  IMAGE_WORD,
+  createDraftFromModal,
+  editChoiceReply,
+  galleryUploadModal,
+  openCreateModal,
+  openEditModal,
+  photoOnlyModal,
+  startGalleryUploadDraft,
+} from '../flows.js'
+import { fetchRow, snapshotOf } from '../pickers.js'
 import type { ComponentRegistry } from '../router.js'
 
 /**
@@ -28,7 +37,10 @@ import type { ComponentRegistry } from '../router.js'
  * hb:pa = gallery photo action chosen (pick the album next), hb:pb = album
  * chosen for a photo action (pick the photo next, then hb:k takes over),
  * hb:up = gallery upload (pick the album next), hb:us = album chosen for an
- * upload (the file modal opens), md:gu = that modal submitted.
+ * upload (the file modal opens), md:gu = that modal submitted. For tables
+ * with a single image (member photo, partner logo, testimonial photo), edit
+ * forks like the command's separate photo option: hb:f = fields form,
+ * hb:o = photo-only modal, md:po = that modal submitted.
  */
 
 const ACTIONS: Record<string, { action: string; verb: string }> = {
@@ -114,7 +126,7 @@ export const hubComponents: ComponentRegistry = {
         .setPlaceholder('Which kind of content?')
         .addOptions(types)
       await i.reply({
-        content: 'Testimonials, FAQ, partners, linked events, stats, site links — pick one.\n(Partner logos and testimonial photos go right in the form.)',
+        content: 'Testimonials, FAQ, partners, linked events, stats, site links — pick one.\n(Partner logos and testimonial photos: pick **Edit**, then choose the photo option.)',
         components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)],
         flags: MessageFlags.Ephemeral,
       })
@@ -222,6 +234,11 @@ export const hubComponents: ComponentRegistry = {
           await i.reply({ content: `I can't find that ${schemaFor(table).label} anymore.`, flags: MessageFlags.Ephemeral })
           return
         }
+        if (IMAGE_WORD[table]) {
+          // Mirror of the command's separate image option: fields or photo next.
+          await editChoiceReply(i, table, row)
+          return
+        }
         await openEditModal(i, table, row)
         return
       }
@@ -243,6 +260,68 @@ export const hubComponents: ComponentRegistry = {
         return
       }
       await runEntryAction(i, ctx, table, spec.action, entryId)
+    },
+  },
+
+  // ------------------------------------------------ hb:f — "Edit fields" chosen
+  'hb:f': {
+    minTier: 'submitter',
+    async run(i, args) {
+      if (!i.isButton()) return
+      const table = contentFromCode(args[0]) as ContentTable | null
+      if (!table) return
+      const row = await fetchRow(table, expandUuid(args[1]))
+      if (!row) {
+        await i.reply({ content: `I can't find that ${schemaFor(table).label} anymore.`, flags: MessageFlags.Ephemeral })
+        return
+      }
+      await openEditModal(i, table, row)
+    },
+  },
+
+  // ------------------------------------------------ hb:o — "Add/replace photo" chosen
+  'hb:o': {
+    minTier: 'submitter',
+    async run(i, args) {
+      if (!i.isButton()) return
+      const table = contentFromCode(args[0]) as ContentTable | null
+      if (!table) return
+      const row = await fetchRow(table, expandUuid(args[1]))
+      if (!row) {
+        await i.reply({ content: `I can't find that ${schemaFor(table).label} anymore.`, flags: MessageFlags.Ephemeral })
+        return
+      }
+      await i.showModal(photoOnlyModal(table, row))
+    },
+  },
+
+  // ------------------------------------------------ md:po — photo-only modal submitted
+  'md:po': {
+    minTier: 'submitter',
+    async run(i, args) {
+      if (!i.isModalSubmit()) return
+      const table = contentFromCode(args[0]) as ContentTable | null
+      if (!table) return
+      const schema = schemaFor(table)
+      const row = await fetchRow(table, expandUuid(args[1]))
+      if (!row) {
+        await i.reply({ content: 'That entry was deleted in the meantime.', flags: MessageFlags.Ephemeral })
+        return
+      }
+      const file = i.fields.getUploadedFiles('photo')?.first()
+      if (!file) {
+        await i.reply({ content: 'No image arrived with the form — try again.', flags: MessageFlags.Ephemeral })
+        return
+      }
+      await createDraftFromModal(i, {
+        table,
+        kind: 'update',
+        targetId: String(row.id),
+        input: {},
+        current: snapshotOf(table, row),
+        label: schema.rowLabel(row),
+        attachment: { url: file.url, size: file.size, name: file.name },
+      })
     },
   },
 

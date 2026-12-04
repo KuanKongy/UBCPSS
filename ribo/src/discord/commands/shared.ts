@@ -34,7 +34,7 @@ export async function memberPickerReply(i: ChatInputCommandInteraction | ButtonI
     )
   await i.reply({
     content:
-      'Pick your profile and I open it pre-filled: change only what you want — photo, email, LinkedIn.\n(Changing your spot on the page is the **Move** button, not Edit.)',
+      'Pick your profile — next you choose what changes: your fields (email, LinkedIn…) or your photo.\n(Changing your spot on the page is the **Move** button, not Edit.)',
     components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)],
     flags: MessageFlags.Ephemeral,
   })
