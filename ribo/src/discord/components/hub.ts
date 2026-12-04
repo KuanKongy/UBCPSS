@@ -12,11 +12,12 @@ import {
 } from 'discord.js'
 import { myRequestsReply } from '../commands/myRequests.js'
 import { memberPickerReply, runEntryAction } from '../commands/shared.js'
-import { schemaFor } from '../../core/validation/index.js'
+import { ValidationError, schemaFor } from '../../core/validation/index.js'
+import type { AttachmentRef } from '../../images/intake.js'
 import { db, must } from '../../supabase/client.js'
 import type { ContentTable } from '../../types.js'
 import { CONTENT_CODES, compactUuid, contentFromCode, encodeId, expandUuid } from '../customId.js'
-import { openCreateModal, openEditModal } from '../flows.js'
+import { galleryUploadModal, openCreateModal, openEditModal, startGalleryUploadDraft } from '../flows.js'
 import { fetchRow } from '../pickers.js'
 import type { ComponentRegistry } from '../router.js'
 
@@ -25,7 +26,9 @@ import type { ComponentRegistry } from '../router.js'
  * clicking. hb:a = action chosen (pick an entry next), hb:k = entry chosen,
  * hb:q = position asked via a one-field modal, hb:t = content type chosen,
  * hb:pa = gallery photo action chosen (pick the album next), hb:pb = album
- * chosen for a photo action (pick the photo next, then hb:k takes over).
+ * chosen for a photo action (pick the photo next, then hb:k takes over),
+ * hb:up = gallery upload (pick the album next), hb:us = album chosen for an
+ * upload (the file modal opens), md:gu = that modal submitted.
  */
 
 const ACTIONS: Record<string, { action: string; verb: string }> = {
@@ -111,7 +114,7 @@ export const hubComponents: ComponentRegistry = {
         .setPlaceholder('Which kind of content?')
         .addOptions(types)
       await i.reply({
-        content: 'Testimonials, FAQ, partners, linked events, stats, site links — pick one.\n(A partner logo or testimonial photo needs `/request-content` with the `image` option — buttons cannot attach files.)',
+        content: 'Testimonials, FAQ, partners, linked events, stats, site links — pick one.\n(A partner logo or testimonial photo is added on the draft panel, after the form.)',
         components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)],
         flags: MessageFlags.Ephemeral,
       })
@@ -122,9 +125,15 @@ export const hubComponents: ComponentRegistry = {
     async run(i) {
       if (!i.isButton()) return
       await i.reply({
-        content:
-          '**Photo uploads need the command** — buttons cannot attach files: `/request-gallery action:upload` with `photo1`…`photo10`.\nEverything else works right here:',
+        content: 'What should happen in the **gallery**?',
         components: [
+          row(
+            new ButtonBuilder()
+              .setCustomId(encodeId('hb', 'up'))
+              .setStyle(ButtonStyle.Primary)
+              .setEmoji('📷')
+              .setLabel('Upload photos'),
+          ),
           row(
             actionButton('ga', 'e', 'Edit album', '✏️', true),
             actionButton('ga', 'm', 'Move album', '↕️'),
@@ -234,6 +243,100 @@ export const hubComponents: ComponentRegistry = {
         return
       }
       await runEntryAction(i, ctx, table, spec.action, entryId)
+    },
+  },
+
+  // ------------------------------------------------ hb:up — upload photos
+  'hb:up': {
+    minTier: 'submitter',
+    async run(i, _args, ctx) {
+      if (!i.isButton()) return
+      const albums = must(
+        await db.from('gallery_albums').select('id, title').order('sort_order').limit(24),
+        'gallery_albums list',
+      ) as { id: string; title: string }[]
+      const select = new StringSelectMenuBuilder()
+        .setCustomId(encodeId('hb', 'us'))
+        .setPlaceholder('Which album do they go in?')
+        .addOptions(
+          { label: '➕ A brand-new album', description: 'You name it in the next step', value: '-' },
+          ...albums.map((a) => ({ label: String(a.title).slice(0, 95), value: String(a.id) })),
+        )
+      await i.reply({
+        content: `Up to ${Math.min(ctx.config.settings.max_photos, 10)} photos per request — pick where they go:`,
+        components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)],
+        flags: MessageFlags.Ephemeral,
+      })
+    },
+  },
+
+  // ------------------------------------------------ hb:us — album chosen for an upload
+  'hb:us': {
+    minTier: 'submitter',
+    async run(i, _args, ctx) {
+      if (!i.isStringSelectMenu()) return
+      const maxPhotos = Math.min(ctx.config.settings.max_photos, 10)
+      if (i.values[0] === '-') {
+        await i.showModal(galleryUploadModal(null, maxPhotos))
+        return
+      }
+      const album = await fetchRow('gallery_albums', i.values[0])
+      if (!album) {
+        await i.reply({ content: "I can't find that album anymore.", flags: MessageFlags.Ephemeral })
+        return
+      }
+      await i.showModal(galleryUploadModal({ id: String(album.id), title: String(album.title) }, maxPhotos))
+    },
+  },
+
+  // ------------------------------------------------ md:gu — upload modal submitted
+  'md:gu': {
+    minTier: 'submitter',
+    async run(i, args, ctx) {
+      if (!i.isModalSubmit()) return
+      const [albumRef] = args
+      let newAlbumTitle: string | null = null
+      let album: Record<string, unknown> | null = null
+      if (albumRef === '-') {
+        newAlbumTitle = i.fields.getTextInputValue('title').trim()
+        const schema = schemaFor('gallery_albums')
+        try {
+          const fields = schema.parse({ title: newAlbumTitle }, 'create')
+          const problems = schema.submitCheck ? await schema.submitCheck(fields, null) : []
+          if (problems.length) {
+            await i.reply({ content: `⚠️ ${problems.join('; ')}`, flags: MessageFlags.Ephemeral })
+            return
+          }
+        } catch (err) {
+          if (err instanceof ValidationError) {
+            await i.reply({ content: `⚠️ ${err.problems.join('; ')}`, flags: MessageFlags.Ephemeral })
+            return
+          }
+          throw err
+        }
+      } else {
+        album = await fetchRow('gallery_albums', expandUuid(albumRef))
+        if (!album) {
+          await i.reply({ content: "I can't find that album anymore.", flags: MessageFlags.Ephemeral })
+          return
+        }
+      }
+      const files = [...(i.fields.getUploadedFiles('photos')?.values() ?? [])]
+      if (files.length === 0) {
+        await i.reply({ content: 'No photos arrived with the form — try again.', flags: MessageFlags.Ephemeral })
+        return
+      }
+      if (files.length > ctx.config.settings.max_photos) {
+        await i.reply({
+          content: `That's ${files.length} photos — the per-request limit is ${ctx.config.settings.max_photos}.`,
+          flags: MessageFlags.Ephemeral,
+        })
+        return
+      }
+      // Downloading + resizing takes a while; ack first.
+      await i.deferReply({ flags: MessageFlags.Ephemeral })
+      const refs: AttachmentRef[] = files.map((a) => ({ url: a.url, size: a.size, name: a.name }))
+      await startGalleryUploadDraft(i, { newAlbumTitle, album, refs, maxUploadMb: ctx.config.settings.max_upload_mb })
     },
   },
 

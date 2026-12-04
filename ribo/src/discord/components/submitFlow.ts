@@ -1,7 +1,10 @@
 import { MessageFlags, type ButtonInteraction, type ModalSubmitInteraction, type StringSelectMenuInteraction } from 'discord.js'
 import { audit } from '../../core/audit.js'
+import { getConfig } from '../../core/config.js'
 import { getRequest, setStatus, snapshotRevision, updatePayload } from '../../core/requests.js'
 import { ValidationError, schemaFor } from '../../core/validation/index.js'
+import { ImageError } from '../../images/download.js'
+import { stageSingleImage } from '../../images/intake.js'
 import type { BatchItem, ContentTable, RequestRow } from '../../types.js'
 import { expandUuid } from '../customId.js'
 import { displayId, noteEmbed } from '../embeds.js'
@@ -11,6 +14,7 @@ import {
   draftPanel,
   openCaptionModal,
   openPageModal,
+  openSinglePhotoModal,
   pagesFor,
   reparse,
   submitDraft,
@@ -291,6 +295,53 @@ export const submitFlowComponents: ComponentRegistry = {
       req.payload = { ...req.payload, photos }
       const updated = await updatePayload(req.id, req.payload)
       await showPanel(modal, updated)
+    },
+  },
+
+  /** Draft panel: open the photo/logo upload modal. args: [req32] */
+  'sf:ph': {
+    minTier: 'submitter',
+    async run(i, args) {
+      const button = i as ButtonInteraction
+      const req = await loadOwnDraft(button, args[0])
+      if (!req) return
+      await openSinglePhotoModal(button, req)
+    },
+  },
+
+  /** Photo/logo upload modal submitted: stage the image, refresh the panel. args: [req32] */
+  'md:up': {
+    minTier: 'submitter',
+    async run(i, args) {
+      const modal = i as ModalSubmitInteraction
+      const req = await loadOwnDraft(modal, args[0])
+      if (!req) return
+      const file = i.isModalSubmit() ? i.fields.getUploadedFiles('photo')?.first() : undefined
+      if (!file) {
+        await modal.reply({ content: 'No image arrived with the form — try again.', flags: MessageFlags.Ephemeral })
+        return
+      }
+      // Image processing takes seconds; ack first, then edit the panel in place.
+      if (modal.isFromMessage()) await modal.deferUpdate()
+      else await modal.deferReply({ flags: MessageFlags.Ephemeral })
+
+      const config = await getConfig()
+      const meta = { ...((req.payload.meta as Record<string, unknown>) ?? {}) }
+      try {
+        req.payload.upload = await stageSingleImage(
+          req.id,
+          req.content_type as ContentTable,
+          { url: file.url, size: file.size, name: file.name },
+          config.settings.max_upload_mb,
+        )
+        delete meta.image_problem
+      } catch (err) {
+        if (err instanceof ImageError) meta.image_problem = `attachment rejected: ${err.message}`
+        else throw err
+      }
+      req.payload = { ...req.payload, meta }
+      const updated = await updatePayload(req.id, req.payload)
+      await modal.editReply(draftPanel(updated))
     },
   },
 

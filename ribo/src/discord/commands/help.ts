@@ -191,7 +191,7 @@ export const GUIDES: Record<string, { tier: Tier; what: string; lines: string[] 
     what: 'Posts the welcome card into the channel you run it in.',
     lines: [
       'No options. The card is a full button menu: profile setup, events, site content, gallery, suggestions, your requests, and help — each opens pickers and forms, no commands needed.',
-      'Only photo uploads and image attachments still need their commands, since buttons cannot attach files.',
+      'Photos too: gallery uploads have their own button, and profile photos, partner logos and testimonial photos are added on the draft panel after the form.',
       'Meant for #website-requests — run it there once, then pin the card. The buttons respect tiers like the commands do.',
     ],
   },

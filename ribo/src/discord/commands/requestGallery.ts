@@ -1,9 +1,8 @@
 import { MessageFlags, SlashCommandBuilder, type Attachment, type AutocompleteInteraction } from 'discord.js'
-import { createRequest, updatePayload } from '../../core/requests.js'
 import { ValidationError, schemaFor } from '../../core/validation/index.js'
-import { stageGalleryPhotos, type AttachmentRef } from '../../images/intake.js'
+import type { AttachmentRef } from '../../images/intake.js'
 import { db } from '../../supabase/client.js'
-import { draftPanel, openEditModal } from '../flows.js'
+import { openEditModal, startGalleryUploadDraft } from '../flows.js'
 import { fetchRow } from '../pickers.js'
 import type { CommandModule } from '../router.js'
 import { runEntryAction, startDeleteDraft } from './shared.js'
@@ -102,33 +101,8 @@ export const requestGallery: CommandModule = {
         }
       }
 
-      const req = await createRequest({
-        kind: 'create',
-        contentType: newAlbumTitle ? 'gallery_albums' : 'gallery_photos',
-        targetId: album ? String(album.id) : null,
-        payload: {
-          input: newAlbumTitle ? { title: newAlbumTitle } : {},
-          meta: { label: newAlbumTitle ?? String(album!.title) },
-          photos_ts: Date.now(),
-        },
-        requesterId: i.user.id,
-        requesterTag: i.user.username,
-        guildId: i.guildId ?? '',
-      })
-
       const refs: AttachmentRef[] = atts.map((a) => ({ url: a.url, size: a.size, name: a.name }))
-      const { photos, problems } = await stageGalleryPhotos(req.id, refs, ctx.config.settings.max_upload_mb)
-      req.payload = { ...req.payload, photos, meta: { ...(req.payload.meta as object), photo_problems: problems } }
-      if (newAlbumTitle) {
-        // best-effort parse so the panel previews album fields
-        try {
-          req.payload.fields = schemaFor('gallery_albums').parse({ title: newAlbumTitle }, 'create')
-        } catch {
-          /* shown as problems at submit */
-        }
-      }
-      const updated = await updatePayload(req.id, req.payload)
-      await i.editReply(draftPanel(updated))
+      await startGalleryUploadDraft(i, { newAlbumTitle, album, refs, maxUploadMb: ctx.config.settings.max_upload_mb })
       return
     }
 

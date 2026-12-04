@@ -2,6 +2,8 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  FileUploadBuilder,
+  LabelBuilder,
   MessageFlags,
   ModalBuilder,
   StringSelectMenuBuilder,
@@ -16,7 +18,7 @@ import {
 import { audit } from '../core/audit.js'
 import { getConfig } from '../core/config.js'
 import { ImageError } from '../images/download.js'
-import { stageSingleImage, type AttachmentRef, type StagedGalleryPhoto } from '../images/intake.js'
+import { stageGalleryPhotos, stageSingleImage, type AttachmentRef, type StagedGalleryPhoto } from '../images/intake.js'
 import { countOpenFor, createRequest, updatePayload, setStatus } from '../core/requests.js'
 import { ValidationError, schemaFor, type ContentSchema, type FormField } from '../core/validation/index.js'
 import type { BatchItem, ContentTable, RequestKind, RequestRow } from '../types.js'
@@ -166,6 +168,104 @@ export async function openCaptionModal(i: ButtonInteraction, req: RequestRow, pa
   await i.showModal(modal)
 }
 
+/** Tables whose rows carry one image, addable straight from the draft panel. */
+export const IMAGE_WORD: Partial<Record<ContentTable, string>> = {
+  team_members: 'photo',
+  partners: 'logo',
+  testimonials: 'photo',
+}
+
+/** One-field modal: upload or replace the entry's single image. */
+export async function openSinglePhotoModal(i: ButtonInteraction, req: RequestRow): Promise<void> {
+  const word = IMAGE_WORD[req.content_type as ContentTable] ?? 'photo'
+  const modal = new ModalBuilder()
+    .setCustomId(encodeId('md', 'up', compactUuid(req.id)))
+    .setTitle(`${req.payload.upload ? 'Replace' : 'Add'} ${word} — ${displayId(req)}`.slice(0, 45))
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel(`The ${word} (JPEG/PNG/WebP)`)
+        .setDescription(word === 'logo' ? 'Shown on the partners strip.' : 'A square crop works best.')
+        .setFileUploadComponent(
+          new FileUploadBuilder().setCustomId('photo').setMinValues(1).setMaxValues(1).setFileTypes('image').setRequired(true),
+        ),
+    )
+  await i.showModal(modal)
+}
+
+/** Upload modal for the gallery: photos plus, for a new album, its title. */
+export function galleryUploadModal(album: { id: string; title: string } | null, maxPhotos: number): ModalBuilder {
+  const modal = new ModalBuilder()
+    .setCustomId(encodeId('md', 'gu', album ? compactUuid(album.id) : '-'))
+    .setTitle(`Upload photos — ${album ? album.title : 'new album'}`.slice(0, 45))
+  if (!album) {
+    modal.addLabelComponents(
+      new LabelBuilder()
+        .setLabel('New album title')
+        .setDescription('Becomes the album page and its web address.')
+        .setTextInputComponent(
+          new TextInputBuilder().setCustomId('title').setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(true),
+        ),
+    )
+  }
+  modal.addLabelComponents(
+    new LabelBuilder()
+      .setLabel(`Photos (up to ${maxPhotos})`)
+      .setDescription('JPEG/PNG/WebP — captions come after, on the draft panel.')
+      .setFileUploadComponent(
+        new FileUploadBuilder()
+          .setCustomId('photos')
+          .setMinValues(1)
+          .setMaxValues(Math.min(maxPhotos, 10))
+          .setFileTypes('image')
+          .setRequired(true),
+      ),
+  )
+  return modal
+}
+
+/**
+ * Create the gallery upload draft and stage its photos; the interaction must
+ * already be deferred (staging downloads and resizes, which takes seconds).
+ * Shared by /request-gallery action:upload and the button-menu upload modal.
+ */
+export async function startGalleryUploadDraft(
+  i: ChatInputCommandInteraction | ModalSubmitInteraction,
+  args: {
+    newAlbumTitle: string | null
+    album: Record<string, unknown> | null
+    refs: AttachmentRef[]
+    maxUploadMb: number
+  },
+): Promise<void> {
+  const { newAlbumTitle, album, refs } = args
+  const req = await createRequest({
+    kind: 'create',
+    contentType: newAlbumTitle ? 'gallery_albums' : 'gallery_photos',
+    targetId: album ? String(album.id) : null,
+    payload: {
+      input: newAlbumTitle ? { title: newAlbumTitle } : {},
+      meta: { label: newAlbumTitle ?? String(album!.title) },
+      photos_ts: Date.now(),
+    },
+    requesterId: i.user.id,
+    requesterTag: i.user.username,
+    guildId: i.guildId ?? '',
+  })
+
+  const { photos, problems } = await stageGalleryPhotos(req.id, refs, args.maxUploadMb)
+  req.payload = { ...req.payload, photos, meta: { ...(req.payload.meta as object), photo_problems: problems } }
+  if (newAlbumTitle) {
+    // best-effort parse so the panel previews album fields
+    try {
+      req.payload.fields = schemaFor('gallery_albums').parse({ title: newAlbumTitle }, 'create')
+    } catch {
+      /* shown as problems at submit */
+    }
+  }
+  const updated = await updatePayload(req.id, req.payload)
+  await i.editReply(draftPanel(updated))
+}
+
 /** Page-1 modal for a resubmission, prefilled with the previous answers. */
 export function modalPage0ForResubmit(req: RequestRow): ModalBuilder {
   const schema = schemaFor(req.content_type as ContentTable)
@@ -263,6 +363,16 @@ export function draftPanel(req: RequestRow): {
   if (isBatch && ((req.payload.items as unknown[]) ?? []).length > 0) {
     buttons.addComponents(
       new ButtonBuilder().setCustomId(encodeId('sf', 'brm', id32)).setLabel('Remove last item').setStyle(ButtonStyle.Secondary),
+    )
+  }
+  if ((req.kind === 'create' || req.kind === 'update') && IMAGE_WORD[req.content_type as ContentTable]) {
+    const word = IMAGE_WORD[req.content_type as ContentTable]
+    buttons.addComponents(
+      new ButtonBuilder()
+        .setCustomId(encodeId('sf', 'ph', id32))
+        .setLabel(req.payload.upload ? `Replace ${word}` : `Add ${word}`)
+        .setEmoji('📷')
+        .setStyle(ButtonStyle.Secondary),
     )
   }
   if ((req.kind === 'create' || req.kind === 'update') && !(req.content_type === 'gallery_photos')) {

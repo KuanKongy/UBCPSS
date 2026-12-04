@@ -18,7 +18,7 @@ export const panelComponents: ComponentRegistry = {
         content:
           'What should happen with **team members**?\n' +
           '(**Edit** is the one for your own profile — it opens pre-filled, change only what you want.)\n' +
-          '(A profile photo needs `/request-member` with the `photo` option — buttons cannot attach files.)',
+          '(Your profile photo is added on the draft panel, right after the form.)',
         components: actionRows('tm', false),
         flags: MessageFlags.Ephemeral,
       })

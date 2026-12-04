@@ -22,6 +22,30 @@ vi.mock('../../src/supabase/client.js', async () => {
   }
 })
 
+vi.mock('../../src/images/intake.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/images/intake.js')>()
+  return {
+    ...actual,
+    stageSingleImage: vi.fn(async (_id: string, table: string) => ({
+      bucket: table === 'partners' ? 'photos' : 'people',
+      staged: 'staging/x/avatar.webp',
+      kind: table === 'partners' ? 'logo' : 'avatar',
+      sha256: 'abc',
+      ts: 1,
+    })),
+    stageGalleryPhotos: vi.fn(async (_id: string, atts: Array<{ name: string }>) => ({
+      photos: atts.map((a, n) => ({
+        staged: { lg: `l${n}`, md: `m${n}`, thumb: `t${n}` },
+        alt: '',
+        ratio: 1.5,
+        width: 1600,
+        sha256: `sha-${a.name}`,
+      })),
+      problems: [],
+    })),
+  }
+})
+
 const { db } = (await import('../../src/supabase/client.js')) as unknown as { db: FakeDb }
 const { components } = await import('../../src/discord/components/index.js')
 const { decodeId, compactUuid } = await import('../../src/discord/customId.js')
@@ -40,10 +64,25 @@ interface Captured {
   payload: Record<string, unknown> & { toJSON?(): unknown }
 }
 
-function fake(kind: 'button' | 'select' | 'modal', opts: { values?: string[]; fields?: Record<string, string> } = {}) {
+interface FakeFile {
+  url: string
+  size: number
+  name: string
+}
+
+function fake(
+  kind: 'button' | 'select' | 'modal',
+  opts: { values?: string[]; fields?: Record<string, string>; files?: FakeFile[] } = {},
+) {
   const captured: Captured[] = []
   const grab = (via: Captured['via']) => async (payload: Captured['payload']) => {
     captured.push({ via, payload })
+  }
+  const uploads = () => {
+    if (!opts.files?.length) return null
+    const coll = new Map(opts.files.map((f, n) => [String(n), f])) as Map<string, FakeFile> & { first(): FakeFile }
+    coll.first = () => opts.files![0]
+    return coll
   }
   const i = {
     user: { id: USER, username: 'tester' },
@@ -60,9 +99,11 @@ function fake(kind: 'button' | 'select' | 'modal', opts: { values?: string[]; fi
     showModal: grab('showModal'),
     editReply: grab('editReply'),
     deferReply: async () => {},
+    deferUpdate: async () => {},
     fields: {
       fields: new Map(Object.entries(opts.fields ?? {})),
       getTextInputValue: (k: string) => opts.fields?.[k] ?? '',
+      getUploadedFiles: (_k: string) => uploads(),
     },
   }
   return { i, captured }
@@ -92,7 +133,7 @@ async function press(
   key: string,
   args: string[],
   kind: 'button' | 'select' | 'modal' = 'button',
-  opts: { values?: string[]; fields?: Record<string, string> } = {},
+  opts: { values?: string[]; fields?: Record<string, string>; files?: FakeFile[] } = {},
 ): Promise<Captured[]> {
   const handler = components[key]
   expect(handler, `handler ${key}`).toBeDefined()
@@ -147,7 +188,7 @@ describe('welcome card openers', () => {
     expect(buttonIds(events[0])).toHaveLength(7) // + make current
 
     const gallery = await press('pn:ga', [])
-    expect(buttonIds(gallery[0])).toHaveLength(10) // 5 album + 5 photo actions
+    expect(buttonIds(gallery[0])).toHaveLength(11) // upload + 5 album + 5 photo actions
 
     const content = await press('pn:ct', []) // type select
     expect(buttonIds(content[0])).toHaveLength(1)
@@ -258,6 +299,69 @@ describe('gallery photo actions', () => {
     await press('hb:k', ['ga', 'd'], 'select', { values: [ALBUM] })
     const draft = requests().find((r) => r.kind === 'delete')!
     expect(draft.content_type).toBe('gallery_albums')
+  })
+})
+
+describe('photo uploads via buttons', () => {
+  const FILES: FakeFile[] = [
+    { url: 'https://cdn.test/a.jpg', size: 1000, name: 'a.jpg' },
+    { url: 'https://cdn.test/b.jpg', size: 2000, name: 'b.jpg' },
+  ]
+
+  it('gallery upload into an existing album', async () => {
+    const [picker] = await press('hb:up', [])
+    expect(buttonIds(picker)).toContain('1:hb:us')
+
+    const [modal] = await press('hb:us', [], 'select', { values: [ALBUM] })
+    expect(modalOf(modal).custom_id).toBe(`1:md:gu:${compactUuid(ALBUM)}`)
+
+    const [panel] = await press('md:gu', [compactUuid(ALBUM)], 'modal', { files: FILES })
+    expect(panel.via).toBe('editReply')
+    const req = requests().find((r) => r.content_type === 'gallery_photos')!
+    expect(req).toMatchObject({ kind: 'create', target_id: ALBUM, status: 'draft' })
+    expect((req.payload as { photos: unknown[] }).photos).toHaveLength(2)
+    expect(buttonIds(panel).some((id) => id.startsWith('1:sf:cap:'))).toBe(true) // captions offered
+
+    await press('sf:sub', [compactUuid(String(req.id))])
+    expect(requests().find((r) => r.id === req.id)!.status).toBe('pending')
+  })
+
+  it('gallery upload into a brand-new album', async () => {
+    const [modal] = await press('hb:us', [], 'select', { values: ['-'] })
+    expect(modalOf(modal).custom_id).toBe('1:md:gu:-')
+
+    await press('md:gu', ['-'], 'modal', { fields: { title: 'Launch Night' }, files: FILES })
+    const req = requests().find((r) => r.content_type === 'gallery_albums')!
+    expect((req.payload as { fields: { title: string } }).fields.title).toBe('Launch Night')
+    expect((req.payload as { photos: unknown[] }).photos).toHaveLength(2)
+  })
+
+  it('a duplicate album title is refused before anything is staged', async () => {
+    const [refusal] = await press('md:gu', ['-'], 'modal', { fields: { title: 'Prof Panel 2026' }, files: FILES })
+    expect(refusal.via).toBe('reply')
+    expect(String(refusal.payload.content)).toMatch(/already exists/)
+    expect(requests()).toHaveLength(0)
+  })
+
+  it('profile photo: draft panel button → file modal → staged upload → submit', async () => {
+    // Start an edit draft from the picker, changing only the email.
+    const [panel] = await press('md:n', ['tm', 'u', compactUuid(MEMBER), '0'], 'modal', {
+      fields: { email: 'jz@ubcpss.ca' },
+    })
+    const draft = requests().find((r) => r.content_type === 'team_members' && r.status === 'draft')!
+    const id32 = compactUuid(String(draft.id))
+    expect(buttonIds(panel)).toContain(`1:sf:ph:${id32}`)
+
+    const [modal] = await press('sf:ph', [id32])
+    expect(modalOf(modal).custom_id).toBe(`1:md:up:${id32}`)
+
+    const [updated] = await press('md:up', [id32], 'modal', { files: [FILES[0]] })
+    expect(updated.via).toBe('editReply')
+    const after = requests().find((r) => r.id === draft.id)!
+    expect((after.payload as { upload: { staged: string } }).upload.staged).toBe('staging/x/avatar.webp')
+
+    await press('sf:sub', [id32])
+    expect(requests().find((r) => r.id === draft.id)!.status).toBe('pending')
   })
 })
 
