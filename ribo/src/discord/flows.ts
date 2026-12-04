@@ -61,16 +61,24 @@ export function popMeta(userId: string, table: ContentTable): Record<string, unk
 function modalFor(id: string, title: string, fields: FormField[], values: Record<string, string>): ModalBuilder {
   const modal = new ModalBuilder().setCustomId(id).setTitle(title.slice(0, 45))
   for (const f of fields) {
-    const input = new TextInputBuilder()
-      .setCustomId(f.key)
-      .setLabel(f.label.slice(0, 45))
-      .setStyle(f.paragraph ? TextInputStyle.Paragraph : TextInputStyle.Short)
-      .setRequired(f.required)
-    if (f.placeholder) input.setPlaceholder(f.placeholder.slice(0, 100))
-    if (f.maxLength) input.setMaxLength(f.maxLength)
-    const v = values[f.key]
-    if (v) input.setValue(v.slice(0, f.maxLength ?? 4000))
-    modal.addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input))
+    const label = new LabelBuilder().setLabel(f.label.slice(0, 45))
+    if (f.file) {
+      if (f.placeholder) label.setDescription(f.placeholder.slice(0, 100))
+      label.setFileUploadComponent(
+        new FileUploadBuilder().setCustomId(f.key).setMaxValues(1).setFileTypes('image').setRequired(f.required),
+      )
+    } else {
+      const input = new TextInputBuilder()
+        .setCustomId(f.key)
+        .setStyle(f.paragraph ? TextInputStyle.Paragraph : TextInputStyle.Short)
+        .setRequired(f.required)
+      if (f.placeholder) input.setPlaceholder(f.placeholder.slice(0, 100))
+      if (f.maxLength) input.setMaxLength(f.maxLength)
+      const v = values[f.key]
+      if (v) input.setValue(v.slice(0, f.maxLength ?? 4000))
+      label.setTextInputComponent(input)
+    }
+    modal.addLabelComponents(label)
   }
   return modal
 }
@@ -133,7 +141,7 @@ export function modalForBatchItem(
   row: Record<string, unknown>,
 ): ModalBuilder {
   const schema = schemaFor(table)
-  const page = pagesFor(schema)[0]
+  const page = pagesFor(schema)[0].filter((f) => !f.file) // batch items carry no images
   const id = encodeId(
     'md',
     'bi',
@@ -279,9 +287,19 @@ export function modalPage0ForResubmit(req: RequestRow): ModalBuilder {
 export function collectModalInput(i: ModalSubmitInteraction, fields: FormField[]): Record<string, string> {
   const out: Record<string, string> = {}
   for (const f of fields) {
-    if (i.fields.fields.has(f.key)) out[f.key] = i.fields.getTextInputValue(f.key)
+    if (!f.file && i.fields.fields.has(f.key)) out[f.key] = i.fields.getTextInputValue(f.key)
   }
   return out
+}
+
+/** The first image uploaded through a form page's file field, if any. */
+export function collectModalUpload(i: ModalSubmitInteraction, fields: FormField[]): AttachmentRef | null {
+  for (const f of fields) {
+    if (!f.file) continue
+    const file = i.fields.getUploadedFiles(f.key)?.first()
+    if (file) return { url: file.url, size: file.size, name: file.name }
+  }
+  return null
 }
 
 /* ------------------------------------------------------------------ draft panel */
@@ -552,11 +570,13 @@ export async function createDraftFromModal(
     input: Record<string, string>
     current: Record<string, unknown> | null
     label: string | null
+    /** Image uploaded in the form itself; wins over a stashed command option. */
+    attachment?: AttachmentRef | null
   },
 ): Promise<void> {
   const meta = popMeta(i.user.id, args.table)
   if (args.label) meta.label = args.label
-  const attachment = meta.attachment as AttachmentRef | undefined
+  const attachment = args.attachment ?? (meta.attachment as AttachmentRef | undefined)
   delete meta.attachment
   const payload: Record<string, unknown> = { input: args.input, meta }
   if (args.current) payload.current = args.current

@@ -4,12 +4,13 @@ import { getConfig } from '../../core/config.js'
 import { getRequest, setStatus, snapshotRevision, updatePayload } from '../../core/requests.js'
 import { ValidationError, schemaFor } from '../../core/validation/index.js'
 import { ImageError } from '../../images/download.js'
-import { stageSingleImage } from '../../images/intake.js'
+import { stageSingleImage, type AttachmentRef } from '../../images/intake.js'
 import type { BatchItem, ContentTable, RequestRow } from '../../types.js'
 import { expandUuid } from '../customId.js'
 import { displayId, noteEmbed } from '../embeds.js'
 import {
   collectModalInput,
+  collectModalUpload,
   createDraftFromModal,
   draftPanel,
   openCaptionModal,
@@ -45,6 +46,24 @@ async function loadOwnDraft(
   return req
 }
 
+/** Defer, stage one image into the draft, and refresh the panel in place. */
+async function stageAndRefresh(modal: ModalSubmitInteraction, req: RequestRow, ref: AttachmentRef): Promise<void> {
+  if (modal.isFromMessage()) await modal.deferUpdate()
+  else await modal.deferReply({ flags: MessageFlags.Ephemeral })
+  const config = await getConfig()
+  const meta = { ...((req.payload.meta as Record<string, unknown>) ?? {}) }
+  try {
+    req.payload.upload = await stageSingleImage(req.id, req.content_type as ContentTable, ref, config.settings.max_upload_mb)
+    delete meta.image_problem
+  } catch (err) {
+    if (err instanceof ImageError) meta.image_problem = `attachment rejected: ${err.message}`
+    else throw err
+  }
+  req.payload = { ...req.payload, meta }
+  const updated = await updatePayload(req.id, req.payload)
+  await modal.editReply(draftPanel(updated))
+}
+
 async function showPanel(
   i: ModalSubmitInteraction | StringSelectMenuInteraction,
   req: RequestRow,
@@ -68,6 +87,7 @@ export const submitFlowComponents: ComponentRegistry = {
       const table = tableFromCode(ctCode)
       const schema = schemaFor(table)
       const input = collectModalInput(modal, pagesFor(schema)[0])
+      const attachment = collectModalUpload(modal, pagesFor(schema)[0])
 
       if (kindCode === 'u') {
         const targetId = expandUuid(target32)
@@ -83,10 +103,11 @@ export const submitFlowComponents: ComponentRegistry = {
           input,
           current: snapshotOf(table, row),
           label: schema.rowLabel(row),
+          attachment,
         })
         return
       }
-      await createDraftFromModal(modal, { table, kind: 'create', targetId: null, input, current: null, label: null })
+      await createDraftFromModal(modal, { table, kind: 'create', targetId: null, input, current: null, label: null, attachment })
     },
   },
 
@@ -102,6 +123,11 @@ export const submitFlowComponents: ComponentRegistry = {
       const input = { ...((req.payload.input as Record<string, string>) ?? {}), ...collectModalInput(modal, page) }
       req.payload = { ...req.payload, input }
       reparse(req)
+      const upload = collectModalUpload(modal, page)
+      if (upload) {
+        await stageAndRefresh(modal, req, upload) // persists the text merge too
+        return
+      }
       const updated = await updatePayload(req.id, req.payload)
       await showPanel(modal, updated)
     },
@@ -147,6 +173,21 @@ export const submitFlowComponents: ComponentRegistry = {
         }
       }
 
+      const upload = collectModalUpload(modal, pagesFor(schema)[0])
+      if (upload) {
+        await modal.deferReply({ flags: MessageFlags.Ephemeral })
+        const config = await getConfig()
+        try {
+          req.payload.upload = await stageSingleImage(req.id, req.content_type as ContentTable, upload, config.settings.max_upload_mb)
+        } catch (err) {
+          if (err instanceof ImageError) {
+            await modal.editReply({ content: `⚠️ attachment rejected: ${err.message} — nothing was resubmitted; press Resubmit and try again.` })
+            return
+          }
+          throw err
+        }
+      }
+
       await snapshotRevision(req, req.review_note)
       const meta = { ...((req.payload.meta as Record<string, unknown>) ?? {}) }
       delete meta.problems
@@ -157,10 +198,11 @@ export const submitFlowComponents: ComponentRegistry = {
       } as Partial<RequestRow>)
       await updateReviewCard(modal.client, updated)
       await audit('request.resubmit', { actor: modal.user.id, requestId: req.id, details: { revision: updated.revision } })
-      await modal.reply({
+      const done = {
         embeds: [noteEmbed(`${displayId(updated)} — revision ${updated.revision} submitted`, 'Back with the reviewers. 🧬', 'pending')],
-        flags: MessageFlags.Ephemeral,
-      })
+      }
+      if (upload) await modal.editReply(done)
+      else await modal.reply({ ...done, flags: MessageFlags.Ephemeral })
     },
   },
 
@@ -321,27 +363,7 @@ export const submitFlowComponents: ComponentRegistry = {
         await modal.reply({ content: 'No image arrived with the form — try again.', flags: MessageFlags.Ephemeral })
         return
       }
-      // Image processing takes seconds; ack first, then edit the panel in place.
-      if (modal.isFromMessage()) await modal.deferUpdate()
-      else await modal.deferReply({ flags: MessageFlags.Ephemeral })
-
-      const config = await getConfig()
-      const meta = { ...((req.payload.meta as Record<string, unknown>) ?? {}) }
-      try {
-        req.payload.upload = await stageSingleImage(
-          req.id,
-          req.content_type as ContentTable,
-          { url: file.url, size: file.size, name: file.name },
-          config.settings.max_upload_mb,
-        )
-        delete meta.image_problem
-      } catch (err) {
-        if (err instanceof ImageError) meta.image_problem = `attachment rejected: ${err.message}`
-        else throw err
-      }
-      req.payload = { ...req.payload, meta }
-      const updated = await updatePayload(req.id, req.payload)
-      await modal.editReply(draftPanel(updated))
+      await stageAndRefresh(modal, req, { url: file.url, size: file.size, name: file.name })
     },
   },
 

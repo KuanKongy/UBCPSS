@@ -20,6 +20,7 @@ export const partners: ContentSchema = {
       required: true,
       maxLength: 100,
     },
+    { key: 'logo', label: 'Logo (optional)', required: false, file: true, placeholder: 'JPEG/PNG/WebP — shown on the partners strip. Blank keeps the current one.' },
   ],
   parse,
   rowLabel: (r) => String(r.name),

@@ -151,10 +151,20 @@ const buttonIds = (cap: Captured): string[] =>
       .filter((id): id is string => Boolean(id)),
   )
 
+interface ModalChild {
+  custom_id: string
+  value?: string
+  type: number
+}
+
 const modalOf = (cap: Captured) => cap.payload.toJSON!() as {
   custom_id: string
-  components: Array<{ components: Array<{ custom_id: string; value?: string }> }>
+  components: Array<{ component?: ModalChild; components?: ModalChild[] }>
 }
+
+/** The inner inputs of a modal, whether wrapped in Labels or legacy ActionRows. */
+const modalInputs = (cap: Captured): ModalChild[] =>
+  modalOf(cap).components.flatMap((row) => (row.component ? [row.component] : (row.components ?? [])))
 
 const requests = () => db.table('ribo_requests')
 
@@ -212,8 +222,9 @@ describe('profile (team member) actions', () => {
     const [modal] = await press('pn:p', [], 'select', { values: [MEMBER] })
     const json = modalOf(modal)
     expect(json.custom_id).toBe(`1:md:n:tm:u:${compactUuid(MEMBER)}:0`)
-    const values = json.components.flatMap((r) => r.components.map((c) => c.value))
-    expect(values).toContain('Jackson Zhou') // prefill proves "fix any text field" works
+    const inputs = modalInputs(modal)
+    expect(inputs.map((c) => c.value)).toContain('Jackson Zhou') // prefill proves "fix any text field" works
+    expect(inputs.map((c) => c.custom_id)).toContain('photo') // the form itself takes the photo
 
     const [blank] = await press('pn:p', [], 'select', { values: ['__new'] })
     expect(modalOf(blank).custom_id).toBe(`1:md:n:tm:c:-:0`)
@@ -261,7 +272,7 @@ describe('gallery photo actions', () => {
     const [modal] = await press('hb:k', ['gp', 'e'], 'select', { values: [PHOTO] })
     const json = modalOf(modal)
     expect(json.custom_id).toBe(`1:md:n:gp:u:${compactUuid(PHOTO)}:0`)
-    expect(json.components[0].components[0].value).toBe('crowd')
+    expect(modalInputs(modal)[0].value).toBe('crowd')
   })
 
   it('an empty album says so instead of offering photos', async () => {
@@ -341,6 +352,19 @@ describe('photo uploads via buttons', () => {
     expect(refusal.via).toBe('reply')
     expect(String(refusal.payload.content)).toMatch(/already exists/)
     expect(requests()).toHaveLength(0)
+  })
+
+  it('profile form carries the photo directly: one modal, text + file', async () => {
+    const [panel] = await press('md:n', ['tm', 'u', compactUuid(MEMBER), '0'], 'modal', {
+      fields: { email: 'jz@ubcpss.ca' },
+      files: [FILES[0]],
+    })
+    expect(panel.via).toBe('editReply') // attachment present → deferred, then panel
+    const draft = requests().find((r) => r.content_type === 'team_members' && r.status === 'draft')!
+    expect((draft.payload as { upload: { staged: string } }).upload.staged).toBe('staging/x/avatar.webp')
+
+    await press('sf:sub', [compactUuid(String(draft.id))])
+    expect(requests().find((r) => r.id === draft.id)!.status).toBe('pending')
   })
 
   it('profile photo: draft panel button → file modal → staged upload → submit', async () => {

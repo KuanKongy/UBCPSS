@@ -30,11 +30,13 @@ export const teamMembers: ContentSchema = {
   label: 'member',
   labelPlural: 'team members',
   formFields: [
+    // Page 1 = the profile essentials the welcome card promises: photo, email, LinkedIn.
     { key: 'name', label: 'Name', required: true, maxLength: 80 },
     { key: 'role', label: 'Role (shown on the site)', required: true, placeholder: 'Events Committee', maxLength: 80 },
-    { key: 'role_group', label: 'Team group (dashboard grouping)', required: false, placeholder: 'Events Committee', maxLength: 80 },
     { key: 'email', label: 'Email', required: false, maxLength: 120 },
     { key: 'linkedin_url', label: 'LinkedIn URL', required: false, maxLength: 200 },
+    { key: 'photo', label: 'Profile photo (optional)', required: false, file: true, placeholder: 'JPEG/PNG/WebP — a square crop works best. Blank keeps the current one.' },
+    { key: 'role_group', label: 'Team group (dashboard grouping)', required: false, placeholder: 'Events Committee', maxLength: 80 },
     { key: 'initials', label: 'Initials (1-3 letters, blank = automatic)', required: false, maxLength: 3 },
   ],
   parse,

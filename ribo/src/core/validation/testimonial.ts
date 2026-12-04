@@ -38,6 +38,7 @@ export const testimonials: ContentSchema = {
     { key: 'position', label: 'Position', required: false, maxLength: 80 },
     { key: 'featured', label: 'Featured? (yes/no)', required: false, maxLength: 3 },
     { key: 'initials', label: 'Initials (blank = automatic)', required: false, maxLength: 3 },
+    { key: 'photo', label: 'Photo (optional)', required: false, file: true, placeholder: 'JPEG/PNG/WebP — a square crop works best. Blank keeps the current one.' },
   ],
   parse,
   rowLabel: (r) => `${r.name}${r.program ? ` (${r.program})` : ''}`,

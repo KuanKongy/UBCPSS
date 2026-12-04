@@ -17,8 +17,8 @@ export const panelComponents: ComponentRegistry = {
       await i.reply({
         content:
           'What should happen with **team members**?\n' +
-          '(**Edit** is the one for your own profile — it opens pre-filled, change only what you want.)\n' +
-          '(Your profile photo is added on the draft panel, right after the form.)',
+          '(**Edit** is the one for your own profile — it opens pre-filled, photo included; change only what you want.)\n' +
+          '(**Move** changes where on the page a member appears.)',
         components: actionRows('tm', false),
         flags: MessageFlags.Ephemeral,
       })

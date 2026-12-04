@@ -33,7 +33,8 @@ export async function memberPickerReply(i: ChatInputCommandInteraction | ButtonI
       { label: "I'm not on the list yet", description: 'Add yourself to the team page', value: NEW_MEMBER },
     )
   await i.reply({
-    content: 'Pick your profile and I open it pre-filled: change only what you want, like adding your email or LinkedIn.',
+    content:
+      'Pick your profile and I open it pre-filled: change only what you want — photo, email, LinkedIn.\n(Changing your spot on the page is the **Move** button, not Edit.)',
     components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)],
     flags: MessageFlags.Ephemeral,
   })

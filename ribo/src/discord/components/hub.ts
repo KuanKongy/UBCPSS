@@ -114,7 +114,7 @@ export const hubComponents: ComponentRegistry = {
         .setPlaceholder('Which kind of content?')
         .addOptions(types)
       await i.reply({
-        content: 'Testimonials, FAQ, partners, linked events, stats, site links — pick one.\n(A partner logo or testimonial photo is added on the draft panel, after the form.)',
+        content: 'Testimonials, FAQ, partners, linked events, stats, site links — pick one.\n(Partner logos and testimonial photos go right in the form.)',
         components: [new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(select)],
         flags: MessageFlags.Ephemeral,
       })
